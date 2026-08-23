@@ -1,0 +1,76 @@
+package com.chaenggyeodeurim.medication;
+
+import com.chaenggyeodeurim.parent.Parent;
+import com.chaenggyeodeurim.parent.ParentRepository;
+import com.chaenggyeodeurim.user.User;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.DayOfWeek;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class MedicationScheduleServiceTest {
+
+    @Mock
+    private MedicationScheduleRepository scheduleRepository;
+
+    @Mock
+    private ParentRepository parentRepository;
+
+    @InjectMocks
+    private MedicationScheduleService scheduleService;
+
+    @Test
+    void createSchedule_savesScheduleLinkedToParent() {
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        when(parentRepository.findById(1L)).thenReturn(Optional.of(parent));
+        when(scheduleRepository.save(any(MedicationSchedule.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        MedicationSchedule result = scheduleService.createSchedule(1L, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+
+        assertThat(result.getMedName()).isEqualTo("혈압약");
+        assertThat(result.getParent()).isSameAs(parent);
+    }
+
+    @Test
+    void listSchedules_delegatesToRepository() {
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+        when(scheduleRepository.findByParentId(1L)).thenReturn(List.of(schedule));
+
+        List<MedicationSchedule> result = scheduleService.listSchedules(1L);
+
+        assertThat(result).containsExactly(schedule);
+    }
+
+    @Test
+    void setActive_updatesAndSavesSchedule() {
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+        when(scheduleRepository.findById(1L)).thenReturn(Optional.of(schedule));
+
+        scheduleService.setActive(1L, false);
+
+        assertThat(schedule.isActive()).isFalse();
+        verify(scheduleRepository).save(schedule);
+    }
+
+    @Test
+    void deleteSchedule_delegatesToRepository() {
+        scheduleService.deleteSchedule(9L);
+
+        verify(scheduleRepository).deleteById(9L);
+    }
+}

@@ -1,0 +1,73 @@
+package com.chaenggyeodeurim.medication;
+
+import com.chaenggyeodeurim.parent.Parent;
+import com.chaenggyeodeurim.parent.ParentRepository;
+import com.chaenggyeodeurim.user.User;
+import com.chaenggyeodeurim.user.UserRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class MedicationScheduleControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private ParentRepository parentRepository;
+
+    @Test
+    void createListToggleAndDeleteSchedule() throws Exception {
+        User user = userRepository.save(new User("kakao-sched-test", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-1", "010-0000-0000"));
+
+        ScheduleRegisterRequest request = new ScheduleRegisterRequest("혈압약", "08:00", List.of("MONDAY", "WEDNESDAY"));
+
+        String body = mockMvc.perform(post("/api/parents/" + parent.getId() + "/schedules")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.medName").value("혈압약"))
+                .andExpect(jsonPath("$.active").value(true))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        ScheduleResponse created = objectMapper.readValue(body, ScheduleResponse.class);
+
+        mockMvc.perform(get("/api/parents/" + parent.getId() + "/schedules"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(created.id()));
+
+        mockMvc.perform(patch("/api/schedules/" + created.id() + "/active")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ScheduleActiveRequest(false))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/schedules/" + created.id()))
+                .andExpect(status().isNoContent());
+    }
+}
