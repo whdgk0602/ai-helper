@@ -1,0 +1,58 @@
+package com.chaenggyeodeurim.parent;
+
+import com.chaenggyeodeurim.user.User;
+import com.chaenggyeodeurim.user.UserService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class ParentServiceTest {
+
+    @Mock
+    private ParentRepository parentRepository;
+
+    @Mock
+    private UserService userService;
+
+    @InjectMocks
+    private ParentService parentService;
+
+    @Test
+    void registerParent_savesParentLinkedToUser() {
+        User user = new User("kakao-1", "자녀A", "a@example.com");
+        when(userService.getUser(1L)).thenReturn(user);
+        when(parentRepository.save(any(Parent.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Parent result = parentService.registerParent(1L, "엄마", "kakao-test-1", "010-1111-2222");
+
+        assertThat(result.getName()).isEqualTo("엄마");
+        assertThat(result.getUser()).isSameAs(user);
+    }
+
+    @Test
+    void listParents_delegatesToRepository() {
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-1111-2222");
+        when(parentRepository.findByUserId(1L)).thenReturn(List.of(parent));
+
+        List<Parent> result = parentService.listParents(1L);
+
+        assertThat(result).containsExactly(parent);
+    }
+
+    @Test
+    void deleteParent_delegatesToRepository() {
+        parentService.deleteParent(5L);
+
+        verify(parentRepository).deleteById(5L);
+    }
+}
