@@ -6,6 +6,7 @@ import com.chaenggyeodeurim.medication.MedicationScheduleRepository;
 import com.chaenggyeodeurim.user.User;
 import com.chaenggyeodeurim.user.UserService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -34,6 +35,7 @@ public class ParentService {
         return parentRepository.findByUserId(userId);
     }
 
+    @Transactional
     public void deleteParent(Long parentId) {
         for (MedicationSchedule schedule : scheduleRepository.findByParentId(parentId)) {
             logRepository.deleteByScheduleId(schedule.getId());

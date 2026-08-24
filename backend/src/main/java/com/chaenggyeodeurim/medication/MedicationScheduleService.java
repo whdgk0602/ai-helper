@@ -3,6 +3,7 @@ package com.chaenggyeodeurim.medication;
 import com.chaenggyeodeurim.parent.Parent;
 import com.chaenggyeodeurim.parent.ParentRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalTime;
@@ -41,6 +42,7 @@ public class MedicationScheduleService {
         scheduleRepository.save(schedule);
     }
 
+    @Transactional
     public void deleteSchedule(Long scheduleId) {
         logRepository.deleteByScheduleId(scheduleId);
         scheduleRepository.deleteById(scheduleId);

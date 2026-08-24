@@ -1,5 +1,9 @@
 package com.chaenggyeodeurim.parent;
 
+import com.chaenggyeodeurim.medication.MedicationLog;
+import com.chaenggyeodeurim.medication.MedicationLogRepository;
+import com.chaenggyeodeurim.medication.MedicationSchedule;
+import com.chaenggyeodeurim.medication.MedicationScheduleRepository;
 import com.chaenggyeodeurim.user.User;
 import com.chaenggyeodeurim.user.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,6 +14,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.DayOfWeek;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.Set;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,6 +39,15 @@ class ParentControllerTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private ParentRepository parentRepository;
+
+    @Autowired
+    private MedicationScheduleRepository scheduleRepository;
+
+    @Autowired
+    private MedicationLogRepository logRepository;
 
     @Test
     void registerListAndDeleteParent() throws Exception {
@@ -57,5 +75,28 @@ class ParentControllerTest {
         mockMvc.perform(get("/api/users/" + user.getId() + "/parents"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void deleteParent_withScheduleAndLogsCascadesInsteadOfThrowing() throws Exception {
+        User user = userRepository.save(new User("kakao-parent-cascade-test", "자녀A", "a@example.com"));
+        ParentRegisterRequest request = new ParentRegisterRequest("엄마", "kakao-test-cascade", "010-0000-0000");
+
+        String body = mockMvc.perform(post("/api/users/" + user.getId() + "/parents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        ParentResponse created = objectMapper.readValue(body, ParentResponse.class);
+
+        Parent persistedParent = parentRepository.findById(created.id()).orElseThrow();
+        MedicationSchedule schedule = scheduleRepository.save(
+                new MedicationSchedule(persistedParent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
+        logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0)));
+
+        mockMvc.perform(delete("/api/parents/" + created.id()))
+                .andExpect(status().isNoContent());
     }
 }
