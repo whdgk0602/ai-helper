@@ -30,19 +30,20 @@ public class MedicationLogService {
     }
 
     public int generatePendingLogsForDueSchedules(LocalDateTime now) {
-        LocalDateTime scheduledAt = now.withSecond(0).withNano(0);
         int created = 0;
         for (MedicationSchedule schedule : scheduleRepository.findByActiveTrue()) {
-            boolean isDueNow = schedule.getDaysOfWeek().contains(now.getDayOfWeek())
-                    && schedule.getReminderTime().equals(scheduledAt.toLocalTime());
-            if (!isDueNow) {
+            if (!schedule.getDaysOfWeek().contains(now.getDayOfWeek())) {
+                continue;
+            }
+            LocalDateTime scheduledAtToday = LocalDateTime.of(now.toLocalDate(), schedule.getReminderTime());
+            if (scheduledAtToday.isAfter(now)) {
                 continue;
             }
             boolean alreadyExists = logRepository
-                    .findByScheduleIdAndScheduledAt(schedule.getId(), scheduledAt)
+                    .findByScheduleIdAndScheduledAt(schedule.getId(), scheduledAtToday)
                     .isPresent();
             if (!alreadyExists) {
-                logRepository.save(new MedicationLog(schedule, scheduledAt));
+                logRepository.save(new MedicationLog(schedule, scheduledAtToday));
                 created++;
             }
         }

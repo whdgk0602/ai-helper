@@ -112,6 +112,37 @@ class MedicationLogServiceTest {
     }
 
     @Test
+    void generatePendingLogsForDueSchedules_catchesUpAfterMissedTick() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 24, 8, 5);
+        LocalDateTime scheduledAtToday = LocalDateTime.of(2026, 8, 24, 8, 0);
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        MedicationSchedule dueSchedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(now.getDayOfWeek()));
+        when(scheduleRepository.findByActiveTrue()).thenReturn(List.of(dueSchedule));
+        when(logRepository.findByScheduleIdAndScheduledAt(dueSchedule.getId(), scheduledAtToday)).thenReturn(Optional.empty());
+        when(logRepository.save(any(MedicationLog.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        int created = logService.generatePendingLogsForDueSchedules(now);
+
+        assertThat(created).isEqualTo(1);
+        ArgumentCaptor<MedicationLog> captor = ArgumentCaptor.forClass(MedicationLog.class);
+        verify(logRepository).save(captor.capture());
+        assertThat(captor.getValue().getScheduledAt()).isEqualTo(scheduledAtToday);
+    }
+
+    @Test
+    void generatePendingLogsForDueSchedules_doesNotCreateForFutureReminderTimeToday() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 24, 7, 55);
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        MedicationSchedule dueSchedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(now.getDayOfWeek()));
+        when(scheduleRepository.findByActiveTrue()).thenReturn(List.of(dueSchedule));
+
+        int created = logService.generatePendingLogsForDueSchedules(now);
+
+        assertThat(created).isEqualTo(0);
+        verify(logRepository, never()).save(any(MedicationLog.class));
+    }
+
+    @Test
     void markMissedLogs_marksOverduePendingLogsAndReturnsCount() {
         LocalDateTime now = LocalDateTime.of(2026, 8, 24, 12, 0);
         Duration timeout = Duration.ofHours(1);
