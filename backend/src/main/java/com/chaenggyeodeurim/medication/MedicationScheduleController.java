@@ -39,7 +39,7 @@ public class MedicationScheduleController {
     }
 
     @PatchMapping("/api/schedules/{id}/active")
-    public ResponseEntity<Void> setActive(@PathVariable Long id, @RequestBody ScheduleActiveRequest request) {
+    public ResponseEntity<Void> setActive(@PathVariable Long id, @Valid @RequestBody ScheduleActiveRequest request) {
         scheduleService.setActive(id, request.active());
         return ResponseEntity.ok().build();
     }

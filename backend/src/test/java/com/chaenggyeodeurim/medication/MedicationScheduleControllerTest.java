@@ -78,6 +78,27 @@ class MedicationScheduleControllerTest {
     }
 
     @Test
+    void setActive_withEmptyBodyReturnsBadRequest() throws Exception {
+        User user = userRepository.save(new User("kakao-sched-badbody-test", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-badbody", "010-0000-0000"));
+
+        ScheduleRegisterRequest request = new ScheduleRegisterRequest("혈압약", "08:00", List.of("MONDAY"));
+        String body = mockMvc.perform(post("/api/parents/" + parent.getId() + "/schedules")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        ScheduleResponse created = objectMapper.readValue(body, ScheduleResponse.class);
+
+        mockMvc.perform(patch("/api/schedules/" + created.id() + "/active")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void deleteSchedule_withExistingLogsCascadesInsteadOfThrowing() throws Exception {
         User user = userRepository.save(new User("kakao-sched-cascade-test", "자녀A", "a@example.com"));
         Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-cascade", "010-0000-0000"));

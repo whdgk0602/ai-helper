@@ -1,4 +1,6 @@
 package com.chaenggyeodeurim.medication;
 
-public record ScheduleActiveRequest(boolean active) {
+import jakarta.validation.constraints.NotNull;
+
+public record ScheduleActiveRequest(@NotNull Boolean active) {
 }
