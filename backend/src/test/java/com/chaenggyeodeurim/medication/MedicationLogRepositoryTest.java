@@ -1,0 +1,75 @@
+package com.chaenggyeodeurim.medication;
+
+import com.chaenggyeodeurim.parent.Parent;
+import com.chaenggyeodeurim.parent.ParentRepository;
+import com.chaenggyeodeurim.user.User;
+import com.chaenggyeodeurim.user.UserRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+
+import java.time.DayOfWeek;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@DataJpaTest
+class MedicationLogRepositoryTest {
+
+    @Autowired
+    private MedicationLogRepository logRepository;
+
+    @Autowired
+    private MedicationScheduleRepository scheduleRepository;
+
+    @Autowired
+    private ParentRepository parentRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    private MedicationSchedule createSchedule() {
+        User user = userRepository.save(new User("kakao-log-test", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-1", "010-0000-0000"));
+        return scheduleRepository.save(new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
+    }
+
+    @Test
+    void findByScheduleId_returnsLogsForThatSchedule() {
+        MedicationSchedule schedule = createSchedule();
+        logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0)));
+
+        List<MedicationLog> result = logRepository.findByScheduleId(schedule.getId());
+
+        assertThat(result).hasSize(1);
+    }
+
+    @Test
+    void findByScheduleIdAndScheduledAt_findsExactMatch() {
+        MedicationSchedule schedule = createSchedule();
+        LocalDateTime scheduledAt = LocalDateTime.of(2026, 8, 24, 8, 0);
+        logRepository.save(new MedicationLog(schedule, scheduledAt));
+
+        Optional<MedicationLog> found = logRepository.findByScheduleIdAndScheduledAt(schedule.getId(), scheduledAt);
+
+        assertThat(found).isPresent();
+    }
+
+    @Test
+    void findByStatusAndScheduledAtBefore_returnsOnlyOverduePending() {
+        MedicationSchedule schedule = createSchedule();
+        MedicationLog overduePending = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0));
+        MedicationLog recentPending = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 23, 0));
+        logRepository.save(overduePending);
+        logRepository.save(recentPending);
+
+        List<MedicationLog> result = logRepository.findByStatusAndScheduledAtBefore(
+                MedicationLogStatus.PENDING, LocalDateTime.of(2026, 8, 24, 12, 0));
+
+        assertThat(result).containsExactly(overduePending);
+    }
+}
