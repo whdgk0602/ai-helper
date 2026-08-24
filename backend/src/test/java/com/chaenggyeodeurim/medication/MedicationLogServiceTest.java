@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
@@ -17,6 +18,8 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -57,5 +60,69 @@ class MedicationLogServiceTest {
         ArgumentCaptor<MedicationLog> captor = ArgumentCaptor.forClass(MedicationLog.class);
         verify(logRepository).save(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo(MedicationLogStatus.COMPLETED);
+    }
+
+    private MedicationSchedule scheduleDueAt(LocalDateTime now) {
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        return new MedicationSchedule(parent, "혈압약", now.toLocalTime(), Set.of(now.getDayOfWeek()));
+    }
+
+    @Test
+    void generatePendingLogsForDueSchedules_createsLogForDueScheduleWithNoExistingLog() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 24, 8, 0);
+        LocalDateTime scheduledAt = now.withSecond(0).withNano(0);
+        MedicationSchedule dueSchedule = scheduleDueAt(now);
+        when(scheduleRepository.findByActiveTrue()).thenReturn(List.of(dueSchedule));
+        when(logRepository.findByScheduleIdAndScheduledAt(dueSchedule.getId(), scheduledAt)).thenReturn(Optional.empty());
+        when(logRepository.save(any(MedicationLog.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        int created = logService.generatePendingLogsForDueSchedules(now);
+
+        assertThat(created).isEqualTo(1);
+        verify(logRepository).save(any(MedicationLog.class));
+    }
+
+    @Test
+    void generatePendingLogsForDueSchedules_skipsScheduleNotDueToday() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 24, 8, 0);
+        DayOfWeek otherDay = now.getDayOfWeek().plus(1);
+        Parent parent = new Parent(new User("kakao-2", "자녀B", "b@example.com"), "아빠", "kakao-test-2", "010-0000-0000");
+        MedicationSchedule notDueSchedule = new MedicationSchedule(parent, "약", now.toLocalTime(), Set.of(otherDay));
+        when(scheduleRepository.findByActiveTrue()).thenReturn(List.of(notDueSchedule));
+
+        int created = logService.generatePendingLogsForDueSchedules(now);
+
+        assertThat(created).isEqualTo(0);
+        verify(logRepository, never()).save(any(MedicationLog.class));
+    }
+
+    @Test
+    void generatePendingLogsForDueSchedules_skipsScheduleWithExistingLog() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 24, 8, 0);
+        LocalDateTime scheduledAt = now.withSecond(0).withNano(0);
+        MedicationSchedule dueSchedule = scheduleDueAt(now);
+        MedicationLog existing = new MedicationLog(dueSchedule, scheduledAt);
+        when(scheduleRepository.findByActiveTrue()).thenReturn(List.of(dueSchedule));
+        when(logRepository.findByScheduleIdAndScheduledAt(dueSchedule.getId(), scheduledAt)).thenReturn(Optional.of(existing));
+
+        int created = logService.generatePendingLogsForDueSchedules(now);
+
+        assertThat(created).isEqualTo(0);
+        verify(logRepository, never()).save(any(MedicationLog.class));
+    }
+
+    @Test
+    void markMissedLogs_marksOverduePendingLogsAndReturnsCount() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 24, 12, 0);
+        Duration timeout = Duration.ofHours(1);
+        MedicationLog overdue = new MedicationLog(schedule(), LocalDateTime.of(2026, 8, 24, 8, 0));
+        when(logRepository.findByStatusAndScheduledAtBefore(MedicationLogStatus.PENDING, now.minus(timeout)))
+                .thenReturn(List.of(overdue));
+
+        int missedCount = logService.markMissedLogs(now, timeout);
+
+        assertThat(missedCount).isEqualTo(1);
+        assertThat(overdue.getStatus()).isEqualTo(MedicationLogStatus.MISSED);
+        verify(logRepository).saveAll(List.of(overdue));
     }
 }
