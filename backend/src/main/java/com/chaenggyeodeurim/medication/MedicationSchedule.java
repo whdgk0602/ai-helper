@@ -38,7 +38,7 @@ public class MedicationSchedule {
     @Column(nullable = false)
     private LocalTime reminderTime;
 
-    @ElementCollection(targetClass = DayOfWeek.class)
+    @ElementCollection(targetClass = DayOfWeek.class, fetch = FetchType.EAGER)
     @CollectionTable(name = "medication_schedule_days", joinColumns = @JoinColumn(name = "schedule_id"))
     @Enumerated(EnumType.STRING)
     @Column(name = "day_of_week", nullable = false)
