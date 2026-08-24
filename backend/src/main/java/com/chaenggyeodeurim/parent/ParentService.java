@@ -1,5 +1,8 @@
 package com.chaenggyeodeurim.parent;
 
+import com.chaenggyeodeurim.medication.MedicationLogRepository;
+import com.chaenggyeodeurim.medication.MedicationSchedule;
+import com.chaenggyeodeurim.medication.MedicationScheduleRepository;
 import com.chaenggyeodeurim.user.User;
 import com.chaenggyeodeurim.user.UserService;
 import org.springframework.stereotype.Service;
@@ -11,10 +14,15 @@ public class ParentService {
 
     private final ParentRepository parentRepository;
     private final UserService userService;
+    private final MedicationScheduleRepository scheduleRepository;
+    private final MedicationLogRepository logRepository;
 
-    public ParentService(ParentRepository parentRepository, UserService userService) {
+    public ParentService(ParentRepository parentRepository, UserService userService,
+                          MedicationScheduleRepository scheduleRepository, MedicationLogRepository logRepository) {
         this.parentRepository = parentRepository;
         this.userService = userService;
+        this.scheduleRepository = scheduleRepository;
+        this.logRepository = logRepository;
     }
 
     public Parent registerParent(Long userId, String name, String kakaoTestUserId, String phone) {
@@ -27,6 +35,10 @@ public class ParentService {
     }
 
     public void deleteParent(Long parentId) {
+        for (MedicationSchedule schedule : scheduleRepository.findByParentId(parentId)) {
+            logRepository.deleteByScheduleId(schedule.getId());
+        }
+        scheduleRepository.deleteByParentId(parentId);
         parentRepository.deleteById(parentId);
     }
 }

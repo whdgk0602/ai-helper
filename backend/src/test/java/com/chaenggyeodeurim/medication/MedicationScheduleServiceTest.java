@@ -5,8 +5,10 @@ import com.chaenggyeodeurim.parent.ParentRepository;
 import com.chaenggyeodeurim.user.User;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.DayOfWeek;
@@ -28,6 +30,9 @@ class MedicationScheduleServiceTest {
 
     @Mock
     private ParentRepository parentRepository;
+
+    @Mock
+    private MedicationLogRepository logRepository;
 
     @InjectMocks
     private MedicationScheduleService scheduleService;
@@ -71,6 +76,8 @@ class MedicationScheduleServiceTest {
     void deleteSchedule_delegatesToRepository() {
         scheduleService.deleteSchedule(9L);
 
-        verify(scheduleRepository).deleteById(9L);
+        InOrder inOrder = Mockito.inOrder(logRepository, scheduleRepository);
+        inOrder.verify(logRepository).deleteByScheduleId(9L);
+        inOrder.verify(scheduleRepository).deleteById(9L);
     }
 }

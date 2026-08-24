@@ -1,5 +1,7 @@
 package com.chaenggyeodeurim.parent;
 
+import com.chaenggyeodeurim.medication.MedicationLogRepository;
+import com.chaenggyeodeurim.medication.MedicationScheduleRepository;
 import com.chaenggyeodeurim.user.User;
 import com.chaenggyeodeurim.user.UserService;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,12 @@ class ParentServiceTest {
 
     @Mock
     private UserService userService;
+
+    @Mock
+    private MedicationScheduleRepository scheduleRepository;
+
+    @Mock
+    private MedicationLogRepository logRepository;
 
     @InjectMocks
     private ParentService parentService;
@@ -51,8 +59,11 @@ class ParentServiceTest {
 
     @Test
     void deleteParent_delegatesToRepository() {
+        when(scheduleRepository.findByParentId(5L)).thenReturn(List.of());
+
         parentService.deleteParent(5L);
 
+        verify(scheduleRepository).deleteByParentId(5L);
         verify(parentRepository).deleteById(5L);
     }
 }

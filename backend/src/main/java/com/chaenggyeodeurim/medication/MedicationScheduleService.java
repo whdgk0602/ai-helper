@@ -15,10 +15,13 @@ public class MedicationScheduleService {
 
     private final MedicationScheduleRepository scheduleRepository;
     private final ParentRepository parentRepository;
+    private final MedicationLogRepository logRepository;
 
-    public MedicationScheduleService(MedicationScheduleRepository scheduleRepository, ParentRepository parentRepository) {
+    public MedicationScheduleService(MedicationScheduleRepository scheduleRepository, ParentRepository parentRepository,
+                                      MedicationLogRepository logRepository) {
         this.scheduleRepository = scheduleRepository;
         this.parentRepository = parentRepository;
+        this.logRepository = logRepository;
     }
 
     public MedicationSchedule createSchedule(Long parentId, String medName, LocalTime reminderTime, Set<DayOfWeek> daysOfWeek) {
@@ -39,6 +42,7 @@ public class MedicationScheduleService {
     }
 
     public void deleteSchedule(Long scheduleId) {
+        logRepository.deleteByScheduleId(scheduleId);
         scheduleRepository.deleteById(scheduleId);
     }
 }

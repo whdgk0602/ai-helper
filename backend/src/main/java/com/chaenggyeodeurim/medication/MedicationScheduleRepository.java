@@ -8,4 +8,6 @@ public interface MedicationScheduleRepository extends JpaRepository<MedicationSc
     List<MedicationSchedule> findByParentId(Long parentId);
 
     List<MedicationSchedule> findByActiveTrue();
+
+    void deleteByParentId(Long parentId);
 }

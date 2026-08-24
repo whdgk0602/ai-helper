@@ -39,6 +39,12 @@ class MedicationScheduleControllerTest {
     @Autowired
     private ParentRepository parentRepository;
 
+    @Autowired
+    private MedicationLogRepository logRepository;
+
+    @Autowired
+    private MedicationScheduleRepository scheduleRepository;
+
     @Test
     void createListToggleAndDeleteSchedule() throws Exception {
         User user = userRepository.save(new User("kakao-sched-test", "자녀A", "a@example.com"));
@@ -66,6 +72,29 @@ class MedicationScheduleControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new ScheduleActiveRequest(false))))
                 .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/schedules/" + created.id()))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deleteSchedule_withExistingLogsCascadesInsteadOfThrowing() throws Exception {
+        User user = userRepository.save(new User("kakao-sched-cascade-test", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-cascade", "010-0000-0000"));
+
+        ScheduleRegisterRequest request = new ScheduleRegisterRequest("혈압약", "08:00", List.of("MONDAY"));
+
+        String body = mockMvc.perform(post("/api/parents/" + parent.getId() + "/schedules")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        ScheduleResponse created = objectMapper.readValue(body, ScheduleResponse.class);
+
+        MedicationSchedule persistedSchedule = scheduleRepository.findById(created.id()).orElseThrow();
+        logRepository.save(new MedicationLog(persistedSchedule, java.time.LocalDateTime.of(2026, 8, 24, 8, 0)));
 
         mockMvc.perform(delete("/api/schedules/" + created.id()))
                 .andExpect(status().isNoContent());
