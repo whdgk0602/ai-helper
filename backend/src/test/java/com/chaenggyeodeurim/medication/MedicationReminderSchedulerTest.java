@@ -17,6 +17,7 @@ import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -52,5 +53,20 @@ class MedicationReminderSchedulerTest {
         scheduler.tick();
 
         verify(reminderMessageService).sendReminder(log);
+    }
+
+    @Test
+    void tick_continuesSendingRemindersEvenIfOneFails() {
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+        MedicationLog log1 = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0));
+        MedicationLog log2 = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 25, 8, 0));
+        when(logService.findPendingUnnotified()).thenReturn(List.of(log1, log2));
+        doThrow(new RuntimeException("boom")).when(reminderMessageService).sendReminder(log1);
+
+        scheduler.tick();
+
+        verify(reminderMessageService).sendReminder(log1);
+        verify(reminderMessageService).sendReminder(log2);
     }
 }
