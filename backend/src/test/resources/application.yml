@@ -8,3 +8,12 @@ spring:
     hibernate:
       ddl-auto: create-drop
     open-in-view: false
+
+kakao:
+  rest-api-key: test-rest-api-key
+  confirm-base-url: http://localhost:8080
+  oauth:
+    token-uri: http://kakao-test.invalid/oauth/token
+    profile-uri: http://kakao-test.invalid/v2/user/me
+  message:
+    send-uri: http://kakao-test.invalid/v2/api/talk/memo/default/send
