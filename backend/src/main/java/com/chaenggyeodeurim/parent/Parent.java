@@ -11,6 +11,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "parents")
 public class Parent {
@@ -30,6 +32,12 @@ public class Parent {
 
     private String phone;
 
+    private String kakaoAccessToken;
+
+    private String kakaoRefreshToken;
+
+    private LocalDateTime kakaoTokenExpiresAt;
+
     protected Parent() {
     }
 
@@ -38,6 +46,12 @@ public class Parent {
         this.name = name;
         this.kakaoTestUserId = kakaoTestUserId;
         this.phone = phone;
+    }
+
+    public void updateKakaoTokens(String accessToken, String refreshToken, LocalDateTime expiresAt) {
+        this.kakaoAccessToken = accessToken;
+        this.kakaoRefreshToken = refreshToken;
+        this.kakaoTokenExpiresAt = expiresAt;
     }
 
     public Long getId() {
@@ -58,5 +72,21 @@ public class Parent {
 
     public String getPhone() {
         return phone;
+    }
+
+    public String getKakaoAccessToken() {
+        return kakaoAccessToken;
+    }
+
+    public String getKakaoRefreshToken() {
+        return kakaoRefreshToken;
+    }
+
+    public LocalDateTime getKakaoTokenExpiresAt() {
+        return kakaoTokenExpiresAt;
+    }
+
+    public boolean isKakaoLinked() {
+        return kakaoAccessToken != null;
     }
 }

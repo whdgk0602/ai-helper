@@ -37,4 +37,10 @@ public class ParentController {
         parentService.deleteParent(parentId);
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/api/parents/{parentId}/kakao-link")
+    public ParentResponse linkKakao(@PathVariable Long parentId, @Valid @RequestBody KakaoLinkRequest request) {
+        Parent parent = parentService.linkKakaoAccount(parentId, request.code(), request.redirectUri());
+        return ParentResponse.from(parent);
+    }
 }
