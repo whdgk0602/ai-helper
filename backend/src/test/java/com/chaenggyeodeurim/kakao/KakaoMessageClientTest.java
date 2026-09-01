@@ -49,4 +49,21 @@ class KakaoMessageClientTest {
         assertThatThrownBy(() -> client.sendReminder("acc-1", "혈압약", "http://localhost:8080/api/logs/1/confirm?token=abc"))
                 .isInstanceOf(KakaoApiException.class);
     }
+
+    @Test
+    void sendReminder_handlesSpecialCharactersInMedicationName() {
+        RestTemplate restTemplate = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
+        KakaoMessageClient client = new KakaoMessageClient(restTemplate, properties());
+
+        server.expect(requestTo("http://kakao-test.invalid/v2/api/talk/memo/default/send"))
+                .andExpect(method(POST))
+                .andExpect(header("Authorization", "Bearer acc-1"))
+                .andRespond(withSuccess("{\"result_code\":0}", MediaType.APPLICATION_JSON));
+
+        // medName with quotes - would break string concatenation
+        client.sendReminder("acc-1", "메트포르민 500\"mg", "http://localhost:8080/api/logs/1/confirm?token=abc");
+
+        server.verify();
+    }
 }

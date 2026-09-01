@@ -1,5 +1,7 @@
 package com.chaenggyeodeurim.kakao;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -14,22 +16,31 @@ public class KakaoMessageClient {
 
     private final RestTemplate restTemplate;
     private final KakaoProperties properties;
+    private final ObjectMapper objectMapper;
 
     public KakaoMessageClient(RestTemplate restTemplate, KakaoProperties properties) {
         this.restTemplate = restTemplate;
         this.properties = properties;
+        this.objectMapper = new ObjectMapper();
     }
 
     public void sendReminder(String accessToken, String medName, String confirmUrl) {
-        String templateObject = "{"
-                + "\"object_type\":\"text\","
-                + "\"text\":\"" + medName + " 복용하셨나요? 아래 버튼을 눌러 확인해주세요.\","
-                + "\"link\":{\"web_url\":\"" + confirmUrl + "\",\"mobile_web_url\":\"" + confirmUrl + "\"},"
-                + "\"button_title\":\"복용 완료\""
-                + "}";
+        String templateObjectJson;
+        try {
+            ObjectNode templateObject = objectMapper.createObjectNode();
+            templateObject.put("object_type", "text");
+            templateObject.put("text", medName + " 복용하셨나요? 아래 버튼을 눌러 확인해주세요.");
+            ObjectNode link = templateObject.putObject("link");
+            link.put("web_url", confirmUrl);
+            link.put("mobile_web_url", confirmUrl);
+            templateObject.put("button_title", "복용 완료");
+            templateObjectJson = objectMapper.writeValueAsString(templateObject);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new KakaoApiException("카카오 메시지 템플릿 생성 실패: " + e.getMessage(), e);
+        }
 
         MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
-        body.add("template_object", templateObject);
+        body.add("template_object", templateObjectJson);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
