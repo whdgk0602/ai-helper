@@ -12,9 +12,11 @@ public class MedicationReminderScheduler {
     private static final Duration MISSED_TIMEOUT = Duration.ofHours(1);
 
     private final MedicationLogService logService;
+    private final ReminderMessageService reminderMessageService;
 
-    public MedicationReminderScheduler(MedicationLogService logService) {
+    public MedicationReminderScheduler(MedicationLogService logService, ReminderMessageService reminderMessageService) {
         this.logService = logService;
+        this.reminderMessageService = reminderMessageService;
     }
 
     @Scheduled(cron = "0 * * * * *")
@@ -22,5 +24,6 @@ public class MedicationReminderScheduler {
         LocalDateTime now = LocalDateTime.now();
         logService.generatePendingLogsForDueSchedules(now);
         logService.markMissedLogs(now, MISSED_TIMEOUT);
+        logService.findPendingUnnotified().forEach(reminderMessageService::sendReminder);
     }
 }

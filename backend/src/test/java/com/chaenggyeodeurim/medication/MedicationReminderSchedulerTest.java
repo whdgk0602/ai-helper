@@ -1,17 +1,24 @@
 package com.chaenggyeodeurim.medication;
 
+import com.chaenggyeodeurim.parent.Parent;
+import com.chaenggyeodeurim.user.User;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class MedicationReminderSchedulerTest {
@@ -19,14 +26,31 @@ class MedicationReminderSchedulerTest {
     @Mock
     private MedicationLogService logService;
 
+    @Mock
+    private ReminderMessageService reminderMessageService;
+
     @InjectMocks
     private MedicationReminderScheduler scheduler;
 
     @Test
     void tick_generatesPendingLogsAndMarksMissedWithOneHourTimeout() {
+        when(logService.findPendingUnnotified()).thenReturn(List.of());
+
         scheduler.tick();
 
         verify(logService).generatePendingLogsForDueSchedules(any(LocalDateTime.class));
         verify(logService).markMissedLogs(any(LocalDateTime.class), eq(Duration.ofHours(1)));
+    }
+
+    @Test
+    void tick_sendsReminderForEveryUnnotifiedPendingLog() {
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+        MedicationLog log = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0));
+        when(logService.findPendingUnnotified()).thenReturn(List.of(log));
+
+        scheduler.tick();
+
+        verify(reminderMessageService).sendReminder(log);
     }
 }
