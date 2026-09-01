@@ -17,7 +17,6 @@ import java.time.LocalTime;
 import java.util.Set;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -42,7 +41,7 @@ class MedicationLogControllerTest {
     private MedicationLogRepository logRepository;
 
     @Test
-    void listLogs_thenComplete_updatesStatus() throws Exception {
+    void listLogs_thenConfirmWithValidToken_updatesStatus() throws Exception {
         User user = userRepository.save(new User("kakao-log-ctrl", "자녀A", "a@example.com"));
         Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-1", "010-0000-0000"));
         MedicationSchedule schedule = scheduleRepository.save(
@@ -53,11 +52,27 @@ class MedicationLogControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("PENDING"));
 
-        mockMvc.perform(post("/api/logs/" + log.getId() + "/complete"))
+        mockMvc.perform(get("/api/logs/" + log.getId() + "/confirm").param("token", log.getConfirmToken()))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("COMPLETED"));
+    }
+
+    @Test
+    void confirmWithWrongToken_returnsForbiddenAndDoesNotChangeStatus() throws Exception {
+        User user = userRepository.save(new User("kakao-log-ctrl-2", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-2", "010-0000-0000"));
+        MedicationSchedule schedule = scheduleRepository.save(
+                new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
+        MedicationLog log = logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0)));
+
+        mockMvc.perform(get("/api/logs/" + log.getId() + "/confirm").param("token", "wrong-token"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("PENDING"));
     }
 }

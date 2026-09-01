@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -51,15 +52,26 @@ class MedicationLogServiceTest {
     }
 
     @Test
-    void markCompleted_setsStatusAndSaves() {
+    void markCompleted_withCorrectToken_setsStatusAndSaves() {
         MedicationLog log = new MedicationLog(schedule(), LocalDateTime.of(2026, 8, 24, 8, 0));
         when(logRepository.findById(1L)).thenReturn(Optional.of(log));
 
-        logService.markCompleted(1L);
+        logService.markCompleted(1L, log.getConfirmToken());
 
         ArgumentCaptor<MedicationLog> captor = ArgumentCaptor.forClass(MedicationLog.class);
         verify(logRepository).save(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo(MedicationLogStatus.COMPLETED);
+    }
+
+    @Test
+    void markCompleted_withWrongToken_throwsAndDoesNotSave() {
+        MedicationLog log = new MedicationLog(schedule(), LocalDateTime.of(2026, 8, 24, 8, 0));
+        when(logRepository.findById(1L)).thenReturn(Optional.of(log));
+
+        assertThatThrownBy(() -> logService.markCompleted(1L, "wrong-token"))
+                .isInstanceOf(InvalidConfirmTokenException.class);
+
+        verify(logRepository, never()).save(any(MedicationLog.class));
     }
 
     private MedicationSchedule scheduleDueAt(LocalDateTime now) {

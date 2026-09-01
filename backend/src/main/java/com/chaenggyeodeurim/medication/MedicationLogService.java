@@ -22,9 +22,12 @@ public class MedicationLogService {
         return logRepository.findByScheduleId(scheduleId);
     }
 
-    public void markCompleted(Long logId) {
+    public void markCompleted(Long logId, String confirmToken) {
         MedicationLog log = logRepository.findById(logId)
                 .orElseThrow(() -> new NoSuchElementException("Log not found: " + logId));
+        if (!log.getConfirmToken().equals(confirmToken)) {
+            throw new InvalidConfirmTokenException("Confirm token mismatch for log: " + logId);
+        }
         log.markCompleted(LocalDateTime.now());
         logRepository.save(log);
     }
