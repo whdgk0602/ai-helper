@@ -51,6 +51,24 @@ class KakaoMessageClientTest {
     }
 
     @Test
+    void sendReminder_withNonZeroResultCodeThrowsEvenOnHttp200() {
+        RestTemplate restTemplate = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
+        KakaoMessageClient client = new KakaoMessageClient(restTemplate, properties());
+
+        // Kakao answers 200 but did not deliver the message.
+        server.expect(requestTo("http://kakao-test.invalid/v2/api/talk/memo/default/send"))
+                .andExpect(method(POST))
+                .andRespond(withSuccess("{\"result_code\":-1}", MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.sendReminder("acc-1", "혈압약", "http://localhost:8080/api/logs/1/confirm?token=abc"))
+                .isInstanceOf(KakaoApiException.class)
+                .hasMessageContaining("result_code=-1");
+
+        server.verify();
+    }
+
+    @Test
     void sendReminder_handlesSpecialCharactersInMedicationName() {
         RestTemplate restTemplate = new RestTemplate();
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();

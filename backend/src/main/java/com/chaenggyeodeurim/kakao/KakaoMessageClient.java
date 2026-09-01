@@ -1,5 +1,7 @@
 package com.chaenggyeodeurim.kakao;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpEntity;
@@ -36,7 +38,7 @@ public class KakaoMessageClient {
             templateObject.put("button_title", "복용 완료");
             templateObjectJson = objectMapper.writeValueAsString(templateObject);
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new KakaoApiException("카카오 메시지 템플릿 생성 실패: " + e.getMessage(), e);
+            throw new KakaoApiException("카카오 메시지 템플릿 생성 실패", e);
         }
 
         MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
@@ -47,10 +49,36 @@ public class KakaoMessageClient {
         headers.setBearerAuth(accessToken);
         HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(body, headers);
 
+        String responseBody;
         try {
-            restTemplate.postForEntity(properties.getMessage().getSendUri(), request, String.class);
+            responseBody = restTemplate.postForEntity(properties.getMessage().getSendUri(), request, String.class).getBody();
         } catch (RestClientException e) {
-            throw new KakaoApiException("카카오톡 메시지 발송 실패: " + e.getMessage(), e);
+            throw new KakaoApiException("카카오톡 메시지 발송 실패", e);
         }
+
+        verifyResultCode(responseBody);
+    }
+
+    /**
+     * Kakao answers HTTP 200 even when it did not deliver the message — the real outcome is
+     * the body's result_code, which is 0 only on success.
+     */
+    private void verifyResultCode(String responseBody) {
+        if (responseBody == null || responseBody.isBlank()) {
+            return;
+        }
+        KakaoSendApiResponse response;
+        try {
+            response = objectMapper.readValue(responseBody, KakaoSendApiResponse.class);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new KakaoApiException("카카오톡 메시지 발송 응답 해석 실패", e);
+        }
+        if (response.resultCode() != 0) {
+            throw new KakaoApiException("카카오톡 메시지 발송 실패 (result_code=" + response.resultCode() + ")");
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record KakaoSendApiResponse(@JsonProperty("result_code") int resultCode) {
     }
 }

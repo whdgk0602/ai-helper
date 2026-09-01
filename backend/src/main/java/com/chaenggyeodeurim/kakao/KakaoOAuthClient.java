@@ -52,7 +52,7 @@ public class KakaoOAuthClient {
             }
             return new KakaoTokenResponse(response.accessToken(), response.refreshToken(), response.expiresIn());
         } catch (RestClientException e) {
-            throw new KakaoApiException("카카오 토큰 발급 실패: " + e.getMessage(), e);
+            throw new KakaoApiException("카카오 토큰 발급 실패", e);
         }
     }
 
@@ -72,7 +72,7 @@ public class KakaoOAuthClient {
                     ? null : response.kakaoAccount().profile().nickname();
             return new KakaoProfileResponse(String.valueOf(response.id()), nickname, email);
         } catch (RestClientException e) {
-            throw new KakaoApiException("카카오 프로필 조회 실패: " + e.getMessage(), e);
+            throw new KakaoApiException("카카오 프로필 조회 실패", e);
         }
     }
 

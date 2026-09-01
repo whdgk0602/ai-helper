@@ -24,7 +24,9 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -50,7 +52,8 @@ class ReminderMessageServiceTest {
     @BeforeEach
     void setUp() throws NoSuchFieldException, IllegalAccessException {
         logIdCounter = 1L;
-        when(logRepository.save(any(MedicationLog.class))).thenAnswer(inv -> {
+        // lenient: the "parent not linked" path deliberately never saves the log.
+        lenient().when(logRepository.save(any(MedicationLog.class))).thenAnswer(inv -> {
             MedicationLog log = inv.getArgument(0);
             // Assign ID using reflection if not already set
             if (log.getId() == null) {
@@ -85,17 +88,19 @@ class ReminderMessageServiceTest {
     }
 
     @Test
-    void sendReminder_withoutKakaoLink_marksFailedWithoutCallingClient() {
+    void sendReminder_withoutKakaoLink_leavesLogUnmarkedForRetryAfterLinking() {
         Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
         MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
         MedicationLog log = new MedicationLog(schedule, LocalDateTime.of(2026, 10, 24, 8, 0));
 
         service().sendReminder(log);
 
-        assertThat(log.getSendFailureReason()).isEqualTo("카카오 계정 미연동");
-        assertThat(log.getNotifiedAt()).isNotNull();
+        // The log stays PENDING/unnotified so the next tick retries it once the parent links Kakao.
+        assertThat(log.getNotifiedAt()).isNull();
+        assertThat(log.getSendFailureReason()).isNull();
+        assertThat(log.getStatus()).isEqualTo(MedicationLogStatus.PENDING);
         verify(kakaoMessageClient, never()).sendReminder(anyString(), anyString(), anyString());
-        verify(logRepository).save(log);
+        verify(logRepository, never()).save(any(MedicationLog.class));
     }
 
     @Test
@@ -139,6 +144,46 @@ class ReminderMessageServiceTest {
         assertThat(log.getSendFailureReason()).isEqualTo("일시적 오류");
         assertThat(log.getNotifiedAt()).isNotNull();
         verify(logRepository).save(log);
+    }
+
+    @Test
+    void sendReminder_withTokenExpiringWithinClockSkewMargin_refreshesInsteadOfUsingIt() throws NoSuchFieldException, IllegalAccessException {
+        // Still "valid" by wall clock, but would die during the Kakao call.
+        MedicationLog log = logWithLinkedParent(LocalDateTime.now().plusSeconds(30));
+        when(kakaoOAuthClient.refreshToken("ref-1")).thenReturn(new KakaoTokenResponse("acc-2", "ref-2", 3600));
+
+        service().sendReminder(log);
+
+        verify(kakaoOAuthClient).refreshToken("ref-1");
+        verify(kakaoMessageClient).sendReminder(eq("acc-2"), anyString(), anyString());
+        assertThat(log.getSchedule().getParent().getKakaoAccessToken()).isEqualTo("acc-2");
+    }
+
+    @Test
+    void sendReminder_whenRefreshResponseOmitsRefreshToken_keepsExistingRefreshToken() throws NoSuchFieldException, IllegalAccessException {
+        MedicationLog log = logWithLinkedParent(LocalDateTime.of(2026, 8, 24, 8, 30));
+        // Kakao only returns a new refresh_token when the old one is near expiry.
+        when(kakaoOAuthClient.refreshToken("ref-1")).thenReturn(new KakaoTokenResponse("acc-2", null, 3600));
+
+        service().sendReminder(log);
+
+        Parent parent = log.getSchedule().getParent();
+        assertThat(parent.getKakaoAccessToken()).isEqualTo("acc-2");
+        assertThat(parent.getKakaoRefreshToken()).isEqualTo("ref-1");
+        verify(kakaoMessageClient).sendReminder(eq("acc-2"), anyString(), anyString());
+    }
+
+    @Test
+    void sendReminder_whenFailureReasonIsVeryLong_truncatesStoredReason() throws NoSuchFieldException, IllegalAccessException {
+        MedicationLog log = logWithLinkedParent(LocalDateTime.now().plusYears(1));
+        String longReason = "카".repeat(900);
+        doThrow(new KakaoApiException(longReason))
+                .when(kakaoMessageClient).sendReminder(anyString(), anyString(), anyString());
+
+        service().sendReminder(log);
+
+        assertThat(log.getSendFailureReason()).hasSize(500);
+        assertThat(log.getSendFailureReason()).isEqualTo(longReason.substring(0, 500));
     }
 
     @Test

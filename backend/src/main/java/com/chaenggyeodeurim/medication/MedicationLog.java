@@ -20,6 +20,8 @@ import java.util.UUID;
 @Table(name = "medication_logs", uniqueConstraints = @UniqueConstraint(columnNames = {"schedule_id", "scheduled_at"}))
 public class MedicationLog {
 
+    static final int SEND_FAILURE_REASON_MAX_LENGTH = 500;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -42,6 +44,7 @@ public class MedicationLog {
 
     private LocalDateTime notifiedAt;
 
+    @Column(length = SEND_FAILURE_REASON_MAX_LENGTH)
     private String sendFailureReason;
 
     protected MedicationLog() {
@@ -75,7 +78,18 @@ public class MedicationLog {
 
     public void markNotificationFailed(LocalDateTime notifiedAt, String reason) {
         this.notifiedAt = notifiedAt;
-        this.sendFailureReason = reason;
+        this.sendFailureReason = truncateReason(reason);
+    }
+
+    /**
+     * Failure reasons come from upstream Kakao error messages and can be arbitrarily long;
+     * truncate so persisting one never overflows the column and fails the save.
+     */
+    private static String truncateReason(String reason) {
+        if (reason == null || reason.length() <= SEND_FAILURE_REASON_MAX_LENGTH) {
+            return reason;
+        }
+        return reason.substring(0, SEND_FAILURE_REASON_MAX_LENGTH);
     }
 
     public Long getId() {
