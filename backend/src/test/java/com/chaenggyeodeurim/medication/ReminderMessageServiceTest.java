@@ -100,7 +100,7 @@ class ReminderMessageServiceTest {
 
     @Test
     void sendReminder_withValidToken_sendsAndMarksNotified() throws NoSuchFieldException, IllegalAccessException {
-        MedicationLog log = logWithLinkedParent(LocalDateTime.of(2026, 10, 24, 9, 0));
+        MedicationLog log = logWithLinkedParent(LocalDateTime.now().plusYears(1));
 
         service().sendReminder(log);
 
@@ -122,6 +122,9 @@ class ReminderMessageServiceTest {
                 "http://localhost:8080/api/logs/" + log.getId() + "/confirm?token=" + log.getConfirmToken());
         verify(parentRepository).save(log.getSchedule().getParent());
         assertThat(log.getSchedule().getParent().getKakaoAccessToken()).isEqualTo("acc-2");
+        assertThat(log.getNotifiedAt()).isNotNull();
+        assertThat(log.getSendFailureReason()).isNull();
+        verify(logRepository).save(log);
     }
 
     @Test
@@ -135,6 +138,20 @@ class ReminderMessageServiceTest {
         verify(kakaoMessageClient, times(2)).sendReminder(anyString(), anyString(), anyString());
         assertThat(log.getSendFailureReason()).isEqualTo("일시적 오류");
         assertThat(log.getNotifiedAt()).isNotNull();
+        verify(logRepository).save(log);
+    }
+
+    @Test
+    void sendReminder_whenTokenRefreshFails_marksFailedWithoutSending() throws NoSuchFieldException, IllegalAccessException {
+        MedicationLog log = logWithLinkedParent(LocalDateTime.of(2026, 8, 24, 8, 30));
+        doThrow(new KakaoApiException("토큰 갱신 실패"))
+                .when(kakaoOAuthClient).refreshToken("ref-1");
+
+        service().sendReminder(log);
+
+        assertThat(log.getSendFailureReason()).isEqualTo("토큰 갱신 실패");
+        assertThat(log.getNotifiedAt()).isNotNull();
+        verify(kakaoMessageClient, never()).sendReminder(anyString(), anyString(), anyString());
         verify(logRepository).save(log);
     }
 }

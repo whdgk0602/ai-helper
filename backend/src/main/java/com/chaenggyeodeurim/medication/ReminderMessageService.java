@@ -40,7 +40,15 @@ public class ReminderMessageService {
             return;
         }
 
-        String accessToken = ensureValidAccessToken(parent, now);
+        String accessToken;
+        try {
+            accessToken = ensureValidAccessToken(parent, now);
+        } catch (KakaoApiException tokenFailure) {
+            log.markNotificationFailed(now, tokenFailure.getMessage());
+            logRepository.save(log);
+            return;
+        }
+
         String confirmUrl = kakaoProperties.getConfirmBaseUrl() + "/api/logs/" + log.getId() + "/confirm?token=" + log.getConfirmToken();
         String medName = log.getSchedule().getMedName();
 
