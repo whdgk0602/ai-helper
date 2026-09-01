@@ -29,6 +29,10 @@ public class MedicationLogService {
         logRepository.save(log);
     }
 
+    public List<MedicationLog> findPendingUnnotified() {
+        return logRepository.findByStatusAndNotifiedAtIsNull(MedicationLogStatus.PENDING);
+    }
+
     public int generatePendingLogsForDueSchedules(LocalDateTime now) {
         int created = 0;
         for (MedicationSchedule schedule : scheduleRepository.findByActiveTrue()) {

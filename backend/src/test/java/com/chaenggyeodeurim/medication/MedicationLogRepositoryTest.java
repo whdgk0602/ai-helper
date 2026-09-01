@@ -72,4 +72,18 @@ class MedicationLogRepositoryTest {
 
         assertThat(result).containsExactly(overduePending);
     }
+
+    @Test
+    void findByStatusAndNotifiedAtIsNull_returnsOnlyUnnotifiedPending() {
+        MedicationSchedule schedule = createSchedule();
+        MedicationLog unnotified = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0));
+        MedicationLog notified = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 9, 0));
+        notified.markNotificationSent(LocalDateTime.of(2026, 8, 24, 9, 1));
+        logRepository.save(unnotified);
+        logRepository.save(notified);
+
+        List<MedicationLog> result = logRepository.findByStatusAndNotifiedAtIsNull(MedicationLogStatus.PENDING);
+
+        assertThat(result).containsExactly(unnotified);
+    }
 }

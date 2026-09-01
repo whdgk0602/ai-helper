@@ -80,4 +80,39 @@ class MedicationLogTest {
         assertThat(log.getStatus()).isEqualTo(MedicationLogStatus.COMPLETED);
         assertThat(log.getRespondedAt()).isEqualTo(respondedAt);
     }
+
+    @Test
+    void constructor_generatesNonBlankUniqueConfirmToken() {
+        MedicationSchedule schedule = createSchedule();
+        MedicationLog log1 = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0));
+        MedicationLog log2 = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 25, 8, 0));
+
+        assertThat(log1.getConfirmToken()).isNotBlank();
+        assertThat(log1.getConfirmToken()).isNotEqualTo(log2.getConfirmToken());
+    }
+
+    @Test
+    void markNotificationSent_setsNotifiedAtAndClearsFailureReason() {
+        MedicationSchedule schedule = createSchedule();
+        MedicationLog log = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0));
+        LocalDateTime notifiedAt = LocalDateTime.of(2026, 8, 24, 8, 1);
+
+        log.markNotificationFailed(notifiedAt.minusMinutes(1), "이전 실패");
+        log.markNotificationSent(notifiedAt);
+
+        assertThat(log.getNotifiedAt()).isEqualTo(notifiedAt);
+        assertThat(log.getSendFailureReason()).isNull();
+    }
+
+    @Test
+    void markNotificationFailed_setsNotifiedAtAndFailureReason() {
+        MedicationSchedule schedule = createSchedule();
+        MedicationLog log = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0));
+        LocalDateTime notifiedAt = LocalDateTime.of(2026, 8, 24, 8, 1);
+
+        log.markNotificationFailed(notifiedAt, "카카오 서버 오류");
+
+        assertThat(log.getNotifiedAt()).isEqualTo(notifiedAt);
+        assertThat(log.getSendFailureReason()).isEqualTo("카카오 서버 오류");
+    }
 }

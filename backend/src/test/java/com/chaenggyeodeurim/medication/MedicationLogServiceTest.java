@@ -156,4 +156,14 @@ class MedicationLogServiceTest {
         assertThat(overdue.getStatus()).isEqualTo(MedicationLogStatus.MISSED);
         verify(logRepository).saveAll(List.of(overdue));
     }
+
+    @Test
+    void findPendingUnnotified_delegatesToRepository() {
+        MedicationLog log = new MedicationLog(schedule(), LocalDateTime.of(2026, 8, 24, 8, 0));
+        when(logRepository.findByStatusAndNotifiedAtIsNull(MedicationLogStatus.PENDING)).thenReturn(List.of(log));
+
+        List<MedicationLog> result = logService.findPendingUnnotified();
+
+        assertThat(result).containsExactly(log);
+    }
 }

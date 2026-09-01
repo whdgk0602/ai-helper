@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(name = "medication_logs", uniqueConstraints = @UniqueConstraint(columnNames = {"schedule_id", "scheduled_at"}))
@@ -36,6 +37,13 @@ public class MedicationLog {
     @Column(nullable = false)
     private MedicationLogStatus status;
 
+    @Column(nullable = false, unique = true)
+    private String confirmToken;
+
+    private LocalDateTime notifiedAt;
+
+    private String sendFailureReason;
+
     protected MedicationLog() {
     }
 
@@ -43,6 +51,7 @@ public class MedicationLog {
         this.schedule = schedule;
         this.scheduledAt = scheduledAt;
         this.status = MedicationLogStatus.PENDING;
+        this.confirmToken = UUID.randomUUID().toString();
     }
 
     public void markCompleted(LocalDateTime respondedAt) {
@@ -57,6 +66,16 @@ public class MedicationLog {
         if (this.status == MedicationLogStatus.PENDING) {
             this.status = MedicationLogStatus.MISSED;
         }
+    }
+
+    public void markNotificationSent(LocalDateTime notifiedAt) {
+        this.notifiedAt = notifiedAt;
+        this.sendFailureReason = null;
+    }
+
+    public void markNotificationFailed(LocalDateTime notifiedAt, String reason) {
+        this.notifiedAt = notifiedAt;
+        this.sendFailureReason = reason;
     }
 
     public Long getId() {
@@ -77,5 +96,17 @@ public class MedicationLog {
 
     public MedicationLogStatus getStatus() {
         return status;
+    }
+
+    public String getConfirmToken() {
+        return confirmToken;
+    }
+
+    public LocalDateTime getNotifiedAt() {
+        return notifiedAt;
+    }
+
+    public String getSendFailureReason() {
+        return sendFailureReason;
     }
 }

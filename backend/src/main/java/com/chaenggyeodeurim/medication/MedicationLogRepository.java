@@ -13,5 +13,7 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
 
     Optional<MedicationLog> findByScheduleIdAndScheduledAt(Long scheduleId, LocalDateTime scheduledAt);
 
+    List<MedicationLog> findByStatusAndNotifiedAtIsNull(MedicationLogStatus status);
+
     void deleteByScheduleId(Long scheduleId);
 }
