@@ -1,5 +1,6 @@
 package com.chaenggyeodeurim.auth;
 
+import com.chaenggyeodeurim.kakao.KakaoApiException;
 import com.chaenggyeodeurim.kakao.KakaoOAuthClient;
 import com.chaenggyeodeurim.kakao.KakaoProfileResponse;
 import com.chaenggyeodeurim.kakao.KakaoTokenResponse;
@@ -47,5 +48,19 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.kakaoId").value("kakao-login-test"))
                 .andExpect(jsonPath("$.name").value("박보호"));
+    }
+
+    @Test
+    void login_whenKakaoCallFails_returnsBadGateway() throws Exception {
+        when(kakaoOAuthClient.exchangeToken("bad-code", "http://localhost:3000/cb"))
+                .thenThrow(new KakaoApiException("카카오 토큰 발급 실패"));
+
+        KakaoLoginRequest request = new KakaoLoginRequest("bad-code", "http://localhost:3000/cb");
+
+        mockMvc.perform(post("/api/auth/kakao/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.error").exists());
     }
 }

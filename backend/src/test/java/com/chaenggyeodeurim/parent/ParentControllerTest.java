@@ -1,5 +1,6 @@
 package com.chaenggyeodeurim.parent;
 
+import com.chaenggyeodeurim.kakao.KakaoApiException;
 import com.chaenggyeodeurim.kakao.KakaoOAuthClient;
 import com.chaenggyeodeurim.kakao.KakaoTokenResponse;
 import com.chaenggyeodeurim.medication.MedicationLog;
@@ -130,5 +131,33 @@ class ParentControllerTest {
                         .content(objectMapper.writeValueAsString(linkRequest)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.kakaoLinked").value(true));
+    }
+
+    @Test
+    void linkKakaoAccount_withUnknownParentReturnsNotFound() throws Exception {
+        KakaoLinkRequest linkRequest = new KakaoLinkRequest("auth-code", "http://localhost:3000/parent-cb");
+
+        mockMvc.perform(post("/api/parents/999999/kakao-link")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(linkRequest)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").exists());
+    }
+
+    @Test
+    void linkKakaoAccount_whenKakaoCallFailsReturnsBadGateway() throws Exception {
+        User user = userRepository.save(new User("kakao-link-fail-test", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-link-fail", "010-0000-0000"));
+
+        when(kakaoOAuthClient.exchangeToken("bad-code", "http://localhost:3000/parent-cb"))
+                .thenThrow(new KakaoApiException("카카오 토큰 발급 실패"));
+
+        KakaoLinkRequest linkRequest = new KakaoLinkRequest("bad-code", "http://localhost:3000/parent-cb");
+
+        mockMvc.perform(post("/api/parents/" + parent.getId() + "/kakao-link")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(linkRequest)))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.error").exists());
     }
 }
