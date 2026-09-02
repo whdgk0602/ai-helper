@@ -8,6 +8,7 @@ import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
 import { ParentKakaoCallbackPage } from './pages/ParentKakaoCallbackPage';
 import { ParentsPage } from './pages/ParentsPage';
 import { SchedulesPage } from './pages/SchedulesPage';
+import { LogsPage } from './pages/LogsPage';
 
 const queryClient = new QueryClient();
 
@@ -24,6 +25,7 @@ function App() {
               <Route element={<AppLayout />}>
                 <Route path="/parents" element={<ParentsPage />} />
                 <Route path="/parents/:parentId/schedules" element={<SchedulesPage />} />
+                <Route path="/schedules/:scheduleId/logs" element={<LogsPage />} />
                 <Route path="/" element={<Navigate to="/parents" replace />} />
               </Route>
             </Route>
