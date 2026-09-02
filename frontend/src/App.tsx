@@ -5,6 +5,7 @@ import { AppLayout } from './components/AppLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
+import { ParentKakaoCallbackPage } from './pages/ParentKakaoCallbackPage';
 import { ParentsPage } from './pages/ParentsPage';
 
 const queryClient = new QueryClient();
@@ -18,6 +19,7 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
             <Route element={<ProtectedRoute />}>
+              <Route path="/parents/kakao-callback" element={<ParentKakaoCallbackPage />} />
               <Route element={<AppLayout />}>
                 <Route path="/parents" element={<ParentsPage />} />
                 <Route path="/" element={<Navigate to="/parents" replace />} />

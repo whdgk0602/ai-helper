@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { deleteParent, listParents, registerParent } from '../api/parents';
 import { useAuth } from '../auth/AuthContext';
+import { buildKakaoAuthorizeUrl, parentLinkCallbackRedirectUri } from '../auth/kakao';
 
 export function ParentsPage() {
   const { user } = useAuth();
@@ -55,6 +56,15 @@ export function ParentsPage() {
             <Link to={`/parents/${parent.id}/schedules`}>{parent.name}</Link>
             {parent.kakaoLinked ? ' (카카오 연동됨)' : ' (카카오 미연동)'}
             <button onClick={() => deleteMutation.mutate(parent.id)}>삭제</button>
+            {!parent.kakaoLinked && (
+              <button
+                onClick={() =>
+                  (window.location.href = buildKakaoAuthorizeUrl(parentLinkCallbackRedirectUri(), String(parent.id)))
+                }
+              >
+                카카오 계정 연동하기
+              </button>
+            )}
           </li>
         ))}
       </ul>

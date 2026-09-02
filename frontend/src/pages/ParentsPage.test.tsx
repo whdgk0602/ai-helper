@@ -81,4 +81,10 @@ describe('ParentsPage', () => {
 
     await waitFor(() => expect(screen.queryByText('엄마')).not.toBeInTheDocument());
   });
+
+  it('shows a link button only for unlinked parents', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText('엄마')).toBeInTheDocument());
+    expect(screen.getByText('카카오 계정 연동하기')).toBeInTheDocument();
+  });
 });
