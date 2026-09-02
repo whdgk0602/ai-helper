@@ -17,3 +17,7 @@ export const STATUS_LABELS: Record<MedicationLog['status'], string> = {
 export function listLogs(scheduleId: number): Promise<MedicationLog[]> {
   return apiRequest<MedicationLog[]>(`/schedules/${scheduleId}/logs`);
 }
+
+export function getMissedCount(userId: number): Promise<{ count: number }> {
+  return apiRequest<{ count: number }>(`/users/${userId}/missed-logs-count`);
+}
