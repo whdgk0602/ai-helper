@@ -22,7 +22,7 @@ const server = setupServer(
     const id = parseInt(params.id as string);
     const body = (await request.json()) as { active: boolean };
     schedules = schedules.map((s) => (s.id === id ? { ...s, active: body.active } : s));
-    return new HttpResponse(null, { status: 204 });
+    return new HttpResponse(null, { status: 200 });
   }),
   http.delete('/api/schedules/:id', ({ params }) => {
     const id = parseInt(params.id as string);

@@ -20,9 +20,10 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     throw new ApiError(response.status, body.error ?? '요청 처리 중 오류가 발생했습니다.');
   }
 
-  if (response.status === 204) {
+  const text = await response.text();
+  if (!text) {
     return undefined as T;
   }
 
-  return response.json() as Promise<T>;
+  return JSON.parse(text) as T;
 }
