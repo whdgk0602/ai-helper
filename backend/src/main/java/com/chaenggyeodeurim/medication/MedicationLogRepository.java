@@ -22,5 +22,7 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
     @EntityGraph(attributePaths = {"schedule", "schedule.parent"})
     List<MedicationLog> findByStatusAndNotifiedAtIsNull(MedicationLogStatus status);
 
+    long countByStatusAndSchedule_Parent_User_Id(MedicationLogStatus status, Long userId);
+
     void deleteByScheduleId(Long scheduleId);
 }

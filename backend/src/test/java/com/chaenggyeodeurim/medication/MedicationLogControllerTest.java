@@ -75,4 +75,20 @@ class MedicationLogControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("PENDING"));
     }
+
+    @Test
+    void missedLogsCount_returnsCountOfMissedLogsForUser() throws Exception {
+        User user = userRepository.save(new User("kakao-log-ctrl-3", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-3", "010-0000-0000"));
+        MedicationSchedule schedule = scheduleRepository.save(
+                new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
+        MedicationLog missed = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0));
+        missed.markMissed();
+        logRepository.save(missed);
+        logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 25, 8, 0)));
+
+        mockMvc.perform(get("/api/users/" + user.getId() + "/missed-logs-count"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(1));
+    }
 }

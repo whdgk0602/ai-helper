@@ -57,6 +57,10 @@ public class MedicationLogService {
         return created;
     }
 
+    public long countMissedLogs(Long userId) {
+        return logRepository.countByStatusAndSchedule_Parent_User_Id(MedicationLogStatus.MISSED, userId);
+    }
+
     public int markMissedLogs(LocalDateTime now, Duration timeout) {
         LocalDateTime cutoff = now.minus(timeout);
         List<MedicationLog> overdue = logRepository.findByStatusAndScheduledAtBefore(MedicationLogStatus.PENDING, cutoff);

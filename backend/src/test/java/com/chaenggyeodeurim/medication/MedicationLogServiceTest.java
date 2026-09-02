@@ -178,4 +178,13 @@ class MedicationLogServiceTest {
 
         assertThat(result).containsExactly(log);
     }
+
+    @Test
+    void countMissedLogs_delegatesToRepository() {
+        when(logRepository.countByStatusAndSchedule_Parent_User_Id(MedicationLogStatus.MISSED, 1L)).thenReturn(3L);
+
+        long count = logService.countMissedLogs(1L);
+
+        assertThat(count).isEqualTo(3L);
+    }
 }

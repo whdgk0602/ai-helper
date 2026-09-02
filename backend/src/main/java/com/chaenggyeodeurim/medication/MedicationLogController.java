@@ -26,6 +26,11 @@ public class MedicationLogController {
         return logService.listLogs(scheduleId).stream().map(LogResponse::from).toList();
     }
 
+    @GetMapping("/api/users/{userId}/missed-logs-count")
+    public MissedLogsCountResponse missedLogsCount(@PathVariable Long userId) {
+        return new MissedLogsCountResponse(logService.countMissedLogs(userId));
+    }
+
     @GetMapping(value = "/api/logs/{logId}/confirm", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> confirm(@PathVariable Long logId, @RequestParam String token) {
         logService.markCompleted(logId, token);

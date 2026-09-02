@@ -86,4 +86,29 @@ class MedicationLogRepositoryTest {
 
         assertThat(result).containsExactly(unnotified);
     }
+
+    @Test
+    void countByStatusAndSchedule_Parent_User_Id_countsOnlyMissedLogsForThatUser() {
+        User owner = userRepository.save(new User("kakao-owner", "자녀A", "a@example.com"));
+        Parent ownerParent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-1", "010-0000-0000"));
+        MedicationSchedule ownerSchedule = scheduleRepository.save(
+                new MedicationSchedule(ownerParent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
+
+        MedicationLog missed = new MedicationLog(ownerSchedule, LocalDateTime.of(2026, 8, 24, 8, 0));
+        missed.markMissed();
+        logRepository.save(missed);
+        logRepository.save(new MedicationLog(ownerSchedule, LocalDateTime.of(2026, 8, 25, 8, 0)));
+
+        User otherUser = userRepository.save(new User("kakao-other", "자녀B", "b@example.com"));
+        Parent otherParent = parentRepository.save(new Parent(otherUser, "아빠", "kakao-test-2", "010-1111-1111"));
+        MedicationSchedule otherSchedule = scheduleRepository.save(
+                new MedicationSchedule(otherParent, "당뇨약", LocalTime.of(9, 0), Set.of(DayOfWeek.MONDAY)));
+        MedicationLog otherMissed = new MedicationLog(otherSchedule, LocalDateTime.of(2026, 8, 24, 9, 0));
+        otherMissed.markMissed();
+        logRepository.save(otherMissed);
+
+        long count = logRepository.countByStatusAndSchedule_Parent_User_Id(MedicationLogStatus.MISSED, owner.getId());
+
+        assertThat(count).isEqualTo(1);
+    }
 }
