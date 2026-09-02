@@ -1,10 +1,14 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import App from './App';
 
 describe('App', () => {
-  it('renders the app title', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('redirects unauthenticated users to the login page', () => {
     render(<App />);
-    expect(screen.getByText('챙겨드림')).toBeInTheDocument();
+    expect(screen.getByText('카카오로 시작하기')).toBeInTheDocument();
   });
 });
