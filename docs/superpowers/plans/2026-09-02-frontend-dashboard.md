@@ -1290,20 +1290,36 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { SchedulesPage } from './SchedulesPage';
 
+let schedules = [{ id: 20, medName: '혈압약', reminderTime: '08:00', daysOfWeek: ['MONDAY'], active: true }];
+let nextId = 21;
+
 const server = setupServer(
-  http.get('/api/parents/10/schedules', () =>
-    HttpResponse.json([{ id: 20, medName: '혈압약', reminderTime: '08:00', daysOfWeek: ['MONDAY'], active: true }])
-  ),
+  http.get('/api/parents/10/schedules', () => HttpResponse.json([...schedules])),
   http.post('/api/parents/10/schedules', async ({ request }) => {
     const body = (await request.json()) as { medName: string; reminderTime: string; daysOfWeek: string[] };
-    return HttpResponse.json({ id: 21, ...body, active: true });
+    const newSchedule = { id: nextId++, ...body, active: true };
+    schedules.push(newSchedule);
+    return HttpResponse.json(newSchedule);
   }),
-  http.patch('/api/schedules/20/active', () => new HttpResponse(null, { status: 200 })),
-  http.delete('/api/schedules/20', () => new HttpResponse(null, { status: 204 }))
+  http.patch('/api/schedules/:id/active', async ({ params, request }) => {
+    const id = parseInt(params.id as string);
+    const body = (await request.json()) as { active: boolean };
+    schedules = schedules.map((s) => (s.id === id ? { ...s, active: body.active } : s));
+    return new HttpResponse(null, { status: 200 });
+  }),
+  http.delete('/api/schedules/:id', ({ params }) => {
+    const id = parseInt(params.id as string);
+    schedules = schedules.filter((s) => s.id !== id);
+    return new HttpResponse(null, { status: 204 });
+  })
 );
 
 beforeAll(() => server.listen());
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  schedules = [{ id: 20, medName: '혈압약', reminderTime: '08:00', daysOfWeek: ['MONDAY'], active: true }];
+  nextId = 21;
+});
 afterAll(() => server.close());
 
 function renderPage() {
