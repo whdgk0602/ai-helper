@@ -9,6 +9,9 @@ spring:
       ddl-auto: update
     open-in-view: false
 
+auth:
+  token-secret: ${AUTH_TOKEN_SECRET:dev-only-insecure-secret-change-in-prod}
+
 kakao:
   rest-api-key: ${KAKAO_REST_API_KEY:test-rest-api-key}
   confirm-base-url: ${KAKAO_CONFIRM_BASE_URL:http://localhost:8080}
