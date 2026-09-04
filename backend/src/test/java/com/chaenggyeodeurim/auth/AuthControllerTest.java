@@ -47,7 +47,8 @@ class AuthControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.kakaoId").value("kakao-login-test"))
-                .andExpect(jsonPath("$.name").value("박보호"));
+                .andExpect(jsonPath("$.name").value("박보호"))
+                .andExpect(jsonPath("$.token").isNotEmpty());
     }
 
     @Test
