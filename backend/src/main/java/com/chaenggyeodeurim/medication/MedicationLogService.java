@@ -1,6 +1,8 @@
 package com.chaenggyeodeurim.medication;
 
+import com.chaenggyeodeurim.common.OwnershipGuard;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -18,7 +20,11 @@ public class MedicationLogService {
         this.scheduleRepository = scheduleRepository;
     }
 
-    public List<MedicationLog> listLogs(Long scheduleId) {
+    @Transactional
+    public List<MedicationLog> listLogs(Long scheduleId, Long authenticatedUserId) {
+        MedicationSchedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new NoSuchElementException("Schedule not found: " + scheduleId));
+        OwnershipGuard.requireOwner(schedule.getParent().getUser().getId(), authenticatedUserId);
         return logRepository.findByScheduleId(scheduleId);
     }
 

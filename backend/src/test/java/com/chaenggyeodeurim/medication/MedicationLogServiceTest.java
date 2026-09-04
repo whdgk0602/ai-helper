@@ -20,6 +20,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,10 +44,15 @@ class MedicationLogServiceTest {
 
     @Test
     void listLogs_delegatesToRepository() {
-        MedicationLog log = new MedicationLog(schedule(), LocalDateTime.of(2026, 8, 24, 8, 0));
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(1L);
+        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
+        MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+        MedicationLog log = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0));
+        when(scheduleRepository.findById(1L)).thenReturn(Optional.of(schedule));
         when(logRepository.findByScheduleId(1L)).thenReturn(List.of(log));
 
-        List<MedicationLog> result = logService.listLogs(1L);
+        List<MedicationLog> result = logService.listLogs(1L, 1L);
 
         assertThat(result).containsExactly(log);
     }

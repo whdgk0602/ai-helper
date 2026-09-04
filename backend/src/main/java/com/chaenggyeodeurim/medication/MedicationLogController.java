@@ -25,8 +25,8 @@ public class MedicationLogController {
     }
 
     @GetMapping("/api/schedules/{scheduleId}/logs")
-    public List<LogResponse> list(@PathVariable Long scheduleId) {
-        return logService.listLogs(scheduleId).stream().map(LogResponse::from).toList();
+    public List<LogResponse> list(@PathVariable Long scheduleId, HttpServletRequest request) {
+        return logService.listLogs(scheduleId, AuthInterceptor.currentUserId(request)).stream().map(LogResponse::from).toList();
     }
 
     @GetMapping("/api/users/{userId}/missed-logs-count")

@@ -112,4 +112,17 @@ class MedicationLogControllerTest {
                         .header("Authorization", "Bearer " + otherUsersToken))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void listLogs_asDifferentUser_returnsForbidden() throws Exception {
+        User user = userRepository.save(new User("kakao-log-ctrl-5", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-5", "010-0000-0000"));
+        MedicationSchedule schedule = scheduleRepository.save(
+                new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
+        String otherUsersToken = tokenService.issue(user.getId() + 999);
+
+        mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs")
+                        .header("Authorization", "Bearer " + otherUsersToken))
+                .andExpect(status().isForbidden());
+    }
 }
