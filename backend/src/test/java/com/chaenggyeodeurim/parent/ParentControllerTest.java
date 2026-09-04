@@ -190,4 +190,29 @@ class ParentControllerTest {
                         .header("Authorization", "Bearer " + otherUsersToken))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void deleteParent_asDifferentUser_returnsForbidden() throws Exception {
+        User owner = userRepository.save(new User("kakao-parent-owner", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-owner", "010-0000-0000"));
+        String otherUsersToken = tokenService.issue(owner.getId() + 999);
+
+        mockMvc.perform(delete("/api/parents/" + parent.getId())
+                        .header("Authorization", "Bearer " + otherUsersToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void linkKakaoAccount_asDifferentUser_returnsForbidden() throws Exception {
+        User owner = userRepository.save(new User("kakao-parent-owner-2", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-owner-2", "010-0000-0000"));
+        String otherUsersToken = tokenService.issue(owner.getId() + 999);
+        KakaoLinkRequest linkRequest = new KakaoLinkRequest("auth-code", "http://localhost:3000/parent-cb");
+
+        mockMvc.perform(post("/api/parents/" + parent.getId() + "/kakao-link")
+                        .header("Authorization", "Bearer " + otherUsersToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(linkRequest)))
+                .andExpect(status().isForbidden());
+    }
 }

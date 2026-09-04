@@ -1,5 +1,6 @@
 package com.chaenggyeodeurim.parent;
 
+import com.chaenggyeodeurim.common.OwnershipGuard;
 import com.chaenggyeodeurim.kakao.KakaoOAuthClient;
 import com.chaenggyeodeurim.kakao.KakaoTokenResponse;
 import com.chaenggyeodeurim.medication.MedicationLogRepository;
@@ -43,7 +44,10 @@ public class ParentService {
     }
 
     @Transactional
-    public void deleteParent(Long parentId) {
+    public void deleteParent(Long parentId, Long authenticatedUserId) {
+        Parent parent = parentRepository.findById(parentId)
+                .orElseThrow(() -> new NoSuchElementException("Parent not found: " + parentId));
+        OwnershipGuard.requireOwner(parent.getUser().getId(), authenticatedUserId);
         for (MedicationSchedule schedule : scheduleRepository.findByParentId(parentId)) {
             logRepository.deleteByScheduleId(schedule.getId());
         }
@@ -51,9 +55,11 @@ public class ParentService {
         parentRepository.deleteById(parentId);
     }
 
-    public Parent linkKakaoAccount(Long parentId, String code, String redirectUri) {
+    @Transactional
+    public Parent linkKakaoAccount(Long parentId, String code, String redirectUri, Long authenticatedUserId) {
         Parent parent = parentRepository.findById(parentId)
                 .orElseThrow(() -> new NoSuchElementException("Parent not found: " + parentId));
+        OwnershipGuard.requireOwner(parent.getUser().getId(), authenticatedUserId);
         KakaoTokenResponse token = kakaoOAuthClient.exchangeToken(code, redirectUri);
         LocalDateTime expiresAt = LocalDateTime.now().plusSeconds(token.expiresInSeconds());
         parent.updateKakaoTokens(token.accessToken(), token.refreshToken(), expiresAt);

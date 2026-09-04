@@ -39,14 +39,16 @@ public class ParentController {
     }
 
     @DeleteMapping("/api/parents/{parentId}")
-    public ResponseEntity<Void> delete(@PathVariable Long parentId) {
-        parentService.deleteParent(parentId);
+    public ResponseEntity<Void> delete(@PathVariable Long parentId, HttpServletRequest httpRequest) {
+        parentService.deleteParent(parentId, AuthInterceptor.currentUserId(httpRequest));
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/api/parents/{parentId}/kakao-link")
-    public ParentResponse linkKakao(@PathVariable Long parentId, @Valid @RequestBody KakaoLinkRequest request) {
-        Parent parent = parentService.linkKakaoAccount(parentId, request.code(), request.redirectUri());
+    public ParentResponse linkKakao(@PathVariable Long parentId, @Valid @RequestBody KakaoLinkRequest request,
+                                     HttpServletRequest httpRequest) {
+        Parent parent = parentService.linkKakaoAccount(
+                parentId, request.code(), request.redirectUri(), AuthInterceptor.currentUserId(httpRequest));
         return ParentResponse.from(parent);
     }
 }

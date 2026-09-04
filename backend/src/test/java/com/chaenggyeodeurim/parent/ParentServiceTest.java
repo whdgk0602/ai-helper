@@ -17,6 +17,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -65,9 +66,13 @@ class ParentServiceTest {
 
     @Test
     void deleteParent_delegatesToRepository() {
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(1L);
+        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-1111-2222");
+        when(parentRepository.findById(5L)).thenReturn(Optional.of(parent));
         when(scheduleRepository.findByParentId(5L)).thenReturn(List.of());
 
-        parentService.deleteParent(5L);
+        parentService.deleteParent(5L, 1L);
 
         verify(scheduleRepository).deleteByParentId(5L);
         verify(parentRepository).deleteById(5L);
@@ -75,13 +80,15 @@ class ParentServiceTest {
 
     @Test
     void linkKakaoAccount_exchangesCodeAndStoresTokensOnParent() {
-        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(1L);
+        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
         when(parentRepository.findById(1L)).thenReturn(Optional.of(parent));
         when(kakaoOAuthClient.exchangeToken("auth-code", "http://localhost:3000/cb"))
                 .thenReturn(new KakaoTokenResponse("acc-1", "ref-1", 21599));
         when(parentRepository.save(any(Parent.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Parent result = parentService.linkKakaoAccount(1L, "auth-code", "http://localhost:3000/cb");
+        Parent result = parentService.linkKakaoAccount(1L, "auth-code", "http://localhost:3000/cb", 1L);
 
         assertThat(result.getKakaoAccessToken()).isEqualTo("acc-1");
         assertThat(result.getKakaoRefreshToken()).isEqualTo("ref-1");
