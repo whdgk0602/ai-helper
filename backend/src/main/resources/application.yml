@@ -20,3 +20,6 @@ kakao:
     profile-uri: https://kapi.kakao.com/v2/user/me
   message:
     send-uri: https://kapi.kakao.com/v2/api/talk/memo/default/send
+
+cors:
+  allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}

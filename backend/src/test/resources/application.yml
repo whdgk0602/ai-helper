@@ -20,3 +20,6 @@ kakao:
     profile-uri: http://kakao-test.invalid/v2/user/me
   message:
     send-uri: http://kakao-test.invalid/v2/api/talk/memo/default/send
+
+cors:
+  allowed-origin: http://localhost:5173
