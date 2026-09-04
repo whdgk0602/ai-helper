@@ -1,5 +1,8 @@
 package com.chaenggyeodeurim.parent;
 
+import com.chaenggyeodeurim.auth.AuthInterceptor;
+import com.chaenggyeodeurim.common.OwnershipGuard;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -22,13 +25,16 @@ public class ParentController {
     }
 
     @PostMapping("/api/users/{userId}/parents")
-    public ParentResponse register(@PathVariable Long userId, @Valid @RequestBody ParentRegisterRequest request) {
+    public ParentResponse register(@PathVariable Long userId, @Valid @RequestBody ParentRegisterRequest request,
+                                    HttpServletRequest httpRequest) {
+        OwnershipGuard.requireOwner(userId, AuthInterceptor.currentUserId(httpRequest));
         Parent parent = parentService.registerParent(userId, request.name(), request.kakaoTestUserId(), request.phone());
         return ParentResponse.from(parent);
     }
 
     @GetMapping("/api/users/{userId}/parents")
-    public List<ParentResponse> list(@PathVariable Long userId) {
+    public List<ParentResponse> list(@PathVariable Long userId, HttpServletRequest httpRequest) {
+        OwnershipGuard.requireOwner(userId, AuthInterceptor.currentUserId(httpRequest));
         return parentService.listParents(userId).stream().map(ParentResponse::from).toList();
     }
 

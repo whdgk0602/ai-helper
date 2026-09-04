@@ -1,5 +1,8 @@
 package com.chaenggyeodeurim.user;
 
+import com.chaenggyeodeurim.auth.AuthInterceptor;
+import com.chaenggyeodeurim.common.OwnershipGuard;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,7 +28,8 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
-    public UserResponse get(@PathVariable Long id) {
+    public UserResponse get(@PathVariable Long id, HttpServletRequest request) {
+        OwnershipGuard.requireOwner(id, AuthInterceptor.currentUserId(request));
         return UserResponse.from(userService.getUser(id));
     }
 }

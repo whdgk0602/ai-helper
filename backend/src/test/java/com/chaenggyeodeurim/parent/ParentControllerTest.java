@@ -180,4 +180,14 @@ class ParentControllerTest {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.error").exists());
     }
+
+    @Test
+    void listParents_asDifferentUser_returnsForbidden() throws Exception {
+        User user = userRepository.save(new User("kakao-parent-forbidden", "자녀A", "a@example.com"));
+        String otherUsersToken = tokenService.issue(user.getId() + 999);
+
+        mockMvc.perform(get("/api/users/" + user.getId() + "/parents")
+                        .header("Authorization", "Bearer " + otherUsersToken))
+                .andExpect(status().isForbidden());
+    }
 }

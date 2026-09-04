@@ -1,5 +1,8 @@
 package com.chaenggyeodeurim.medication;
 
+import com.chaenggyeodeurim.auth.AuthInterceptor;
+import com.chaenggyeodeurim.common.OwnershipGuard;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -27,7 +30,8 @@ public class MedicationLogController {
     }
 
     @GetMapping("/api/users/{userId}/missed-logs-count")
-    public MissedLogsCountResponse missedLogsCount(@PathVariable Long userId) {
+    public MissedLogsCountResponse missedLogsCount(@PathVariable Long userId, HttpServletRequest request) {
+        OwnershipGuard.requireOwner(userId, AuthInterceptor.currentUserId(request));
         return new MissedLogsCountResponse(logService.countMissedLogs(userId));
     }
 

@@ -50,4 +50,22 @@ class UserControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("박보호"));
     }
+
+    @Test
+    void getUser_asDifferentUser_returnsForbidden() throws Exception {
+        UserRegisterRequest request = new UserRegisterRequest("kakao-forbidden", "박보호", "park2@example.com");
+        String responseBody = mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        UserResponse created = objectMapper.readValue(responseBody, UserResponse.class);
+        String otherUsersToken = tokenService.issue(created.id() + 999);
+
+        mockMvc.perform(get("/api/users/" + created.id())
+                        .header("Authorization", "Bearer " + otherUsersToken))
+                .andExpect(status().isForbidden());
+    }
 }
