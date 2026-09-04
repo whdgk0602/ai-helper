@@ -5,6 +5,7 @@ export interface CurrentUser {
   kakaoId: string;
   name: string;
   email: string | null;
+  token: string;
 }
 
 export function loginWithKakao(code: string, redirectUri: string): Promise<CurrentUser> {

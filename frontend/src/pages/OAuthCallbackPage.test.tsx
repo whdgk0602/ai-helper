@@ -8,7 +8,7 @@ import { OAuthCallbackPage } from './OAuthCallbackPage';
 
 const server = setupServer(
   http.post('/api/auth/kakao/login', () =>
-    HttpResponse.json({ id: 1, kakaoId: 'kakao-1', name: '김보호', email: null })
+    HttpResponse.json({ id: 1, kakaoId: 'kakao-1', name: '김보호', email: null, token: 'test-token' })
   )
 );
 

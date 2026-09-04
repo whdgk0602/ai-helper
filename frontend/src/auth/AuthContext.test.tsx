@@ -8,7 +8,7 @@ function TestComponent() {
   return (
     <div>
       <span>{user ? user.name : 'no-user'}</span>
-      <button onClick={() => login({ id: 1, kakaoId: 'kakao-1', name: '김보호', email: null })}>login</button>
+      <button onClick={() => login({ id: 1, kakaoId: 'kakao-1', name: '김보호', email: null, token: 'token-1' })}>login</button>
       <button onClick={logout}>logout</button>
     </div>
   );
