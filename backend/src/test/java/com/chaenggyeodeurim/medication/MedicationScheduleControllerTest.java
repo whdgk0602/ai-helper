@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -134,5 +135,59 @@ class MedicationScheduleControllerTest {
         mockMvc.perform(delete("/api/schedules/" + created.id())
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void createSchedule_asDifferentUser_returnsForbidden() throws Exception {
+        User owner = userRepository.save(new User("kakao-sched-owner", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-sched-owner", "010-0000-0000"));
+        String otherUsersToken = tokenService.issue(owner.getId() + 999);
+
+        ScheduleRegisterRequest request = new ScheduleRegisterRequest("혈압약", "08:00", List.of("MONDAY"));
+
+        mockMvc.perform(post("/api/parents/" + parent.getId() + "/schedules")
+                        .header("Authorization", "Bearer " + otherUsersToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void listSchedules_asDifferentUser_returnsForbidden() throws Exception {
+        User owner = userRepository.save(new User("kakao-sched-owner-2", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-sched-owner-2", "010-0000-0000"));
+        String otherUsersToken = tokenService.issue(owner.getId() + 999);
+
+        mockMvc.perform(get("/api/parents/" + parent.getId() + "/schedules")
+                        .header("Authorization", "Bearer " + otherUsersToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void setActive_asDifferentUser_returnsForbidden() throws Exception {
+        User owner = userRepository.save(new User("kakao-sched-owner-3", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-sched-owner-3", "010-0000-0000"));
+        MedicationSchedule schedule = scheduleRepository.save(
+                new MedicationSchedule(parent, "혈압약", java.time.LocalTime.of(8, 0), Set.of(java.time.DayOfWeek.MONDAY)));
+        String otherUsersToken = tokenService.issue(owner.getId() + 999);
+
+        mockMvc.perform(patch("/api/schedules/" + schedule.getId() + "/active")
+                        .header("Authorization", "Bearer " + otherUsersToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ScheduleActiveRequest(false))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void deleteSchedule_asDifferentUser_returnsForbidden() throws Exception {
+        User owner = userRepository.save(new User("kakao-sched-owner-4", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-sched-owner-4", "010-0000-0000"));
+        MedicationSchedule schedule = scheduleRepository.save(
+                new MedicationSchedule(parent, "혈압약", java.time.LocalTime.of(8, 0), Set.of(java.time.DayOfWeek.MONDAY)));
+        String otherUsersToken = tokenService.issue(owner.getId() + 999);
+
+        mockMvc.perform(delete("/api/schedules/" + schedule.getId())
+                        .header("Authorization", "Bearer " + otherUsersToken))
+                .andExpect(status().isForbidden());
     }
 }

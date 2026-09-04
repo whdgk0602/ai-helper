@@ -19,6 +19,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -39,11 +40,13 @@ class MedicationScheduleServiceTest {
 
     @Test
     void createSchedule_savesScheduleLinkedToParent() {
-        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(1L);
+        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
         when(parentRepository.findById(1L)).thenReturn(Optional.of(parent));
         when(scheduleRepository.save(any(MedicationSchedule.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        MedicationSchedule result = scheduleService.createSchedule(1L, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+        MedicationSchedule result = scheduleService.createSchedule(1L, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY), 1L);
 
         assertThat(result.getMedName()).isEqualTo("혈압약");
         assertThat(result.getParent()).isSameAs(parent);
@@ -51,22 +54,27 @@ class MedicationScheduleServiceTest {
 
     @Test
     void listSchedules_delegatesToRepository() {
-        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(1L);
+        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
         MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+        when(parentRepository.findById(1L)).thenReturn(Optional.of(parent));
         when(scheduleRepository.findByParentId(1L)).thenReturn(List.of(schedule));
 
-        List<MedicationSchedule> result = scheduleService.listSchedules(1L);
+        List<MedicationSchedule> result = scheduleService.listSchedules(1L, 1L);
 
         assertThat(result).containsExactly(schedule);
     }
 
     @Test
     void setActive_updatesAndSavesSchedule() {
-        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(1L);
+        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
         MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
         when(scheduleRepository.findById(1L)).thenReturn(Optional.of(schedule));
 
-        scheduleService.setActive(1L, false);
+        scheduleService.setActive(1L, false, 1L);
 
         assertThat(schedule.isActive()).isFalse();
         verify(scheduleRepository).save(schedule);
@@ -74,7 +82,13 @@ class MedicationScheduleServiceTest {
 
     @Test
     void deleteSchedule_delegatesToRepository() {
-        scheduleService.deleteSchedule(9L);
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(1L);
+        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
+        MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+        when(scheduleRepository.findById(9L)).thenReturn(Optional.of(schedule));
+
+        scheduleService.deleteSchedule(9L, 1L);
 
         InOrder inOrder = Mockito.inOrder(logRepository, scheduleRepository);
         inOrder.verify(logRepository).deleteByScheduleId(9L);

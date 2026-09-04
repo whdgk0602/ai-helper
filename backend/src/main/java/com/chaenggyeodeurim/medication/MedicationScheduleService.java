@@ -1,5 +1,6 @@
 package com.chaenggyeodeurim.medication;
 
+import com.chaenggyeodeurim.common.OwnershipGuard;
 import com.chaenggyeodeurim.parent.Parent;
 import com.chaenggyeodeurim.parent.ParentRepository;
 import org.springframework.stereotype.Service;
@@ -25,25 +26,37 @@ public class MedicationScheduleService {
         this.logRepository = logRepository;
     }
 
-    public MedicationSchedule createSchedule(Long parentId, String medName, LocalTime reminderTime, Set<DayOfWeek> daysOfWeek) {
+    @Transactional
+    public MedicationSchedule createSchedule(Long parentId, String medName, LocalTime reminderTime,
+                                              Set<DayOfWeek> daysOfWeek, Long authenticatedUserId) {
         Parent parent = parentRepository.findById(parentId)
                 .orElseThrow(() -> new NoSuchElementException("Parent not found: " + parentId));
+        OwnershipGuard.requireOwner(parent.getUser().getId(), authenticatedUserId);
         return scheduleRepository.save(new MedicationSchedule(parent, medName, reminderTime, daysOfWeek));
     }
 
-    public List<MedicationSchedule> listSchedules(Long parentId) {
+    @Transactional
+    public List<MedicationSchedule> listSchedules(Long parentId, Long authenticatedUserId) {
+        Parent parent = parentRepository.findById(parentId)
+                .orElseThrow(() -> new NoSuchElementException("Parent not found: " + parentId));
+        OwnershipGuard.requireOwner(parent.getUser().getId(), authenticatedUserId);
         return scheduleRepository.findByParentId(parentId);
     }
 
-    public void setActive(Long scheduleId, boolean active) {
+    @Transactional
+    public void setActive(Long scheduleId, boolean active, Long authenticatedUserId) {
         MedicationSchedule schedule = scheduleRepository.findById(scheduleId)
                 .orElseThrow(() -> new NoSuchElementException("Schedule not found: " + scheduleId));
+        OwnershipGuard.requireOwner(schedule.getParent().getUser().getId(), authenticatedUserId);
         schedule.setActive(active);
         scheduleRepository.save(schedule);
     }
 
     @Transactional
-    public void deleteSchedule(Long scheduleId) {
+    public void deleteSchedule(Long scheduleId, Long authenticatedUserId) {
+        MedicationSchedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new NoSuchElementException("Schedule not found: " + scheduleId));
+        OwnershipGuard.requireOwner(schedule.getParent().getUser().getId(), authenticatedUserId);
         logRepository.deleteByScheduleId(scheduleId);
         scheduleRepository.deleteById(scheduleId);
     }
