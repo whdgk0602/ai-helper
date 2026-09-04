@@ -1,11 +1,13 @@
 package com.chaenggyeodeurim.auth;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.util.Base64;
 
@@ -18,6 +20,7 @@ public class TokenService {
     private final String secret;
     private final Clock clock;
 
+    @Autowired
     public TokenService(@Value("${auth.token-secret}") String secret) {
         this(secret, Clock.systemUTC());
     }
@@ -34,12 +37,15 @@ public class TokenService {
     }
 
     public Long verify(String token) {
+        if (token == null) {
+            throw new InvalidTokenException("잘못된 토큰 형식입니다.");
+        }
         String[] parts = token.split("\\.", 2);
         if (parts.length != 2) {
             throw new InvalidTokenException("잘못된 토큰 형식입니다.");
         }
         String payload = decode(parts[0]);
-        if (!sign(payload).equals(parts[1])) {
+        if (!constantTimeSignatureEquals(sign(payload), parts[1])) {
             throw new InvalidTokenException("토큰 서명이 유효하지 않습니다.");
         }
 
@@ -81,6 +87,16 @@ public class TokenService {
             return new String(Base64.getUrlDecoder().decode(value), StandardCharsets.UTF_8);
         } catch (IllegalArgumentException e) {
             throw new InvalidTokenException("잘못된 토큰 형식입니다.");
+        }
+    }
+
+    private boolean constantTimeSignatureEquals(String computed, String provided) {
+        try {
+            byte[] computedBytes = Base64.getUrlDecoder().decode(computed);
+            byte[] providedBytes = Base64.getUrlDecoder().decode(provided);
+            return MessageDigest.isEqual(computedBytes, providedBytes);
+        } catch (IllegalArgumentException e) {
+            return false;
         }
     }
 }

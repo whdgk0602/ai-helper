@@ -9,6 +9,9 @@ spring:
       ddl-auto: create-drop
     open-in-view: false
 
+auth:
+  token-secret: test-secret-for-tests
+
 kakao:
   rest-api-key: test-rest-api-key
   confirm-base-url: http://localhost:8080

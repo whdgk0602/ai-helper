@@ -48,6 +48,12 @@ class TokenServiceTest {
     }
 
     @Test
+    void verify_withNullToken_throws() {
+        assertThatThrownBy(() -> tokenService.verify(null))
+                .isInstanceOf(InvalidTokenException.class);
+    }
+
+    @Test
     void verify_withExpiredToken_throws() {
         Clock issuedAt = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
         TokenService issuingService = new TokenService("test-secret", issuedAt);
