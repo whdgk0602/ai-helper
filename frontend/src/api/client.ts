@@ -30,6 +30,9 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+      localStorage.removeItem(STORAGE_KEY);
+    }
     const body = await response.json().catch(() => ({ error: response.statusText }));
     throw new ApiError(response.status, body.error ?? '요청 처리 중 오류가 발생했습니다.');
   }

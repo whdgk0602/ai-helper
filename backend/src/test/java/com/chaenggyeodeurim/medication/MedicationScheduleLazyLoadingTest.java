@@ -2,7 +2,8 @@ package com.chaenggyeodeurim.medication;
 
 import com.chaenggyeodeurim.auth.TokenService;
 import com.chaenggyeodeurim.parent.ParentRegisterRequest;
-import com.chaenggyeodeurim.user.UserRegisterRequest;
+import com.chaenggyeodeurim.user.User;
+import com.chaenggyeodeurim.user.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,17 +38,13 @@ class MedicationScheduleLazyLoadingTest {
     @Autowired
     private TokenService tokenService;
 
+    @Autowired
+    private UserRepository userRepository;
+
     @Test
     void getSchedules_doesNotThrowLazyInitializationExceptionOutsideTransaction() throws Exception {
-        UserRegisterRequest userRequest = new UserRegisterRequest("kakao-lazy-test", "자녀A", "lazy@example.com");
-        String userBody = mockMvc.perform(post("/api/users")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(userRequest)))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-        Long userId = ((Number) objectMapper.readValue(userBody, Map.class).get("id")).longValue();
+        User user = userRepository.save(new User("kakao-lazy-test", "자녀A", "lazy@example.com"));
+        Long userId = user.getId();
         String token = tokenService.issue(userId);
 
         ParentRegisterRequest parentRequest = new ParentRegisterRequest("엄마", "kakao-test-lazy", "010-0000-1111");

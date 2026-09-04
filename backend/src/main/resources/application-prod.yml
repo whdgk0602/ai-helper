@@ -8,5 +8,11 @@ spring:
     hibernate:
       ddl-auto: update
 
+server:
+  port: ${PORT:8080}
+
+auth:
+  token-secret: ${AUTH_TOKEN_SECRET}
+
 cors:
   allowed-origin: ${FRONTEND_ORIGIN}

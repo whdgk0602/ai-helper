@@ -38,4 +38,16 @@ describe('apiRequest', () => {
 
     expect(receivedAuthHeader).toBeNull();
   });
+
+  it('clears the stored session on a 401 response', async () => {
+    server.use(http.get('/api/ping', () => new HttpResponse(null, { status: 401 })));
+    localStorage.setItem(
+      'chaenggyeodeurim.currentUser',
+      JSON.stringify({ id: 1, kakaoId: 'kakao-1', name: '김보호', email: null, token: 'expired-token' })
+    );
+
+    await expect(apiRequest('/ping')).rejects.toThrow();
+
+    expect(localStorage.getItem('chaenggyeodeurim.currentUser')).toBeNull();
+  });
 });
