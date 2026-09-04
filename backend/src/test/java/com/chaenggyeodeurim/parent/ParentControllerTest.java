@@ -1,5 +1,6 @@
 package com.chaenggyeodeurim.parent;
 
+import com.chaenggyeodeurim.auth.TokenService;
 import com.chaenggyeodeurim.kakao.KakaoApiException;
 import com.chaenggyeodeurim.kakao.KakaoOAuthClient;
 import com.chaenggyeodeurim.kakao.KakaoTokenResponse;
@@ -54,15 +55,20 @@ class ParentControllerTest {
     @Autowired
     private MedicationLogRepository logRepository;
 
+    @Autowired
+    private TokenService tokenService;
+
     @MockBean
     private KakaoOAuthClient kakaoOAuthClient;
 
     @Test
     void registerListAndDeleteParent() throws Exception {
         User user = userRepository.save(new User("kakao-parent-test", "자녀A", "a@example.com"));
+        String token = tokenService.issue(user.getId());
         ParentRegisterRequest request = new ParentRegisterRequest("엄마", "kakao-test-1", "010-1111-2222");
 
         String body = mockMvc.perform(post("/api/users/" + user.getId() + "/parents")
+                        .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -73,14 +79,17 @@ class ParentControllerTest {
 
         ParentResponse created = objectMapper.readValue(body, ParentResponse.class);
 
-        mockMvc.perform(get("/api/users/" + user.getId() + "/parents"))
+        mockMvc.perform(get("/api/users/" + user.getId() + "/parents")
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(created.id()));
 
-        mockMvc.perform(delete("/api/parents/" + created.id()))
+        mockMvc.perform(delete("/api/parents/" + created.id())
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/api/users/" + user.getId() + "/parents"))
+        mockMvc.perform(get("/api/users/" + user.getId() + "/parents")
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
     }
@@ -88,9 +97,11 @@ class ParentControllerTest {
     @Test
     void deleteParent_withScheduleAndLogsCascadesInsteadOfThrowing() throws Exception {
         User user = userRepository.save(new User("kakao-parent-cascade-test", "자녀A", "a@example.com"));
+        String token = tokenService.issue(user.getId());
         ParentRegisterRequest request = new ParentRegisterRequest("엄마", "kakao-test-cascade", "010-0000-0000");
 
         String body = mockMvc.perform(post("/api/users/" + user.getId() + "/parents")
+                        .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -104,15 +115,18 @@ class ParentControllerTest {
                 new MedicationSchedule(persistedParent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
         logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0)));
 
-        mockMvc.perform(delete("/api/parents/" + created.id()))
+        mockMvc.perform(delete("/api/parents/" + created.id())
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
     }
 
     @Test
     void linkKakaoAccount_exchangesCodeAndStoresTokens() throws Exception {
         User user = userRepository.save(new User("kakao-link-test", "자녀A", "a@example.com"));
+        String token = tokenService.issue(user.getId());
         ParentRegisterRequest request = new ParentRegisterRequest("엄마", "kakao-test-link", "010-0000-0000");
         String body = mockMvc.perform(post("/api/users/" + user.getId() + "/parents")
+                        .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -127,6 +141,7 @@ class ParentControllerTest {
         KakaoLinkRequest linkRequest = new KakaoLinkRequest("auth-code", "http://localhost:3000/parent-cb");
 
         mockMvc.perform(post("/api/parents/" + created.id() + "/kakao-link")
+                        .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(linkRequest)))
                 .andExpect(status().isOk())
@@ -135,9 +150,12 @@ class ParentControllerTest {
 
     @Test
     void linkKakaoAccount_withUnknownParentReturnsNotFound() throws Exception {
+        User user = userRepository.save(new User("kakao-link-unknown-test", "자녀A", "a@example.com"));
+        String token = tokenService.issue(user.getId());
         KakaoLinkRequest linkRequest = new KakaoLinkRequest("auth-code", "http://localhost:3000/parent-cb");
 
         mockMvc.perform(post("/api/parents/999999/kakao-link")
+                        .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(linkRequest)))
                 .andExpect(status().isNotFound())
@@ -147,6 +165,7 @@ class ParentControllerTest {
     @Test
     void linkKakaoAccount_whenKakaoCallFailsReturnsBadGateway() throws Exception {
         User user = userRepository.save(new User("kakao-link-fail-test", "자녀A", "a@example.com"));
+        String token = tokenService.issue(user.getId());
         Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-link-fail", "010-0000-0000"));
 
         when(kakaoOAuthClient.exchangeToken("bad-code", "http://localhost:3000/parent-cb"))
@@ -155,6 +174,7 @@ class ParentControllerTest {
         KakaoLinkRequest linkRequest = new KakaoLinkRequest("bad-code", "http://localhost:3000/parent-cb");
 
         mockMvc.perform(post("/api/parents/" + parent.getId() + "/kakao-link")
+                        .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(linkRequest)))
                 .andExpect(status().isBadGateway())

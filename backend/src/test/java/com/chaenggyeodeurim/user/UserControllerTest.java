@@ -1,5 +1,6 @@
 package com.chaenggyeodeurim.user;
 
+import com.chaenggyeodeurim.auth.TokenService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,9 @@ class UserControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private TokenService tokenService;
+
     @Test
     void registerUser_thenGetUser_roundTrips() throws Exception {
         UserRegisterRequest request = new UserRegisterRequest("kakao-abc", "박보호", "park@example.com");
@@ -39,8 +43,10 @@ class UserControllerTest {
                 .getContentAsString();
 
         UserResponse created = objectMapper.readValue(responseBody, UserResponse.class);
+        String token = tokenService.issue(created.id());
 
-        mockMvc.perform(get("/api/users/" + created.id()))
+        mockMvc.perform(get("/api/users/" + created.id())
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("박보호"));
     }

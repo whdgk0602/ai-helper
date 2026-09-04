@@ -1,5 +1,6 @@
 package com.chaenggyeodeurim.medication;
 
+import com.chaenggyeodeurim.auth.TokenService;
 import com.chaenggyeodeurim.parent.Parent;
 import com.chaenggyeodeurim.parent.ParentRepository;
 import com.chaenggyeodeurim.user.User;
@@ -40,6 +41,9 @@ class MedicationLogControllerTest {
     @Autowired
     private MedicationLogRepository logRepository;
 
+    @Autowired
+    private TokenService tokenService;
+
     @Test
     void listLogs_thenConfirmWithValidToken_updatesStatus() throws Exception {
         User user = userRepository.save(new User("kakao-log-ctrl", "자녀A", "a@example.com"));
@@ -47,15 +51,18 @@ class MedicationLogControllerTest {
         MedicationSchedule schedule = scheduleRepository.save(
                 new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
         MedicationLog log = logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0)));
+        String token = tokenService.issue(user.getId());
 
-        mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs"))
+        mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs")
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("PENDING"));
 
         mockMvc.perform(get("/api/logs/" + log.getId() + "/confirm").param("token", log.getConfirmToken()))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs"))
+        mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs")
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("COMPLETED"));
     }
@@ -67,11 +74,13 @@ class MedicationLogControllerTest {
         MedicationSchedule schedule = scheduleRepository.save(
                 new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
         MedicationLog log = logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0)));
+        String token = tokenService.issue(user.getId());
 
         mockMvc.perform(get("/api/logs/" + log.getId() + "/confirm").param("token", "wrong-token"))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs"))
+        mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs")
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("PENDING"));
     }
@@ -86,8 +95,10 @@ class MedicationLogControllerTest {
         missed.markMissed();
         logRepository.save(missed);
         logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 25, 8, 0)));
+        String token = tokenService.issue(user.getId());
 
-        mockMvc.perform(get("/api/users/" + user.getId() + "/missed-logs-count"))
+        mockMvc.perform(get("/api/users/" + user.getId() + "/missed-logs-count")
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.count").value(1));
     }
