@@ -2141,11 +2141,11 @@ git commit -m "ci: add GitHub Actions test-and-deploy workflow"
 
 **Files:** 없음 (외부 플랫폼 설정)
 
-- [ ] **Step 1: Neon 프로젝트 생성**
+- [x] **Step 1: Neon 프로젝트 생성** — 완료 (`ai-helper` 프로젝트, `production` 브랜치)
 
 Neon(neon.tech)에서 새 프로젝트 생성 → PostgreSQL 연결 정보(호스트, DB명, 사용자, 비밀번호) 확보.
 
-- [ ] **Step 2: Render Web Service 생성**
+- [x] **Step 2: Render Web Service 생성** — 완료 (`https://ai-helper-lwbv.onrender.com`, Free 플랜)
 
 Render 대시보드에서 "New Web Service" → GitHub 리포 연결, Root Directory `backend`, Dockerfile 빌드 선택. 환경변수 등록:
 - `SPRING_PROFILES_ACTIVE=prod`
@@ -2156,7 +2156,7 @@ Render 대시보드에서 "New Web Service" → GitHub 리포 연결, Root Direc
 - `AUTH_TOKEN_SECRET` (openssl rand 등으로 생성한 임의의 긴 문자열)
 - Deploy Hook URL을 복사해둔다 (Step 5에서 사용).
 
-- [ ] **Step 3: Vercel 프로젝트 생성**
+- [x] **Step 3: Vercel 프로젝트 생성** — 완료 (`https://ai-helper-sand.vercel.app`)
 
 Vercel 대시보드에서 리포 연결, Root Directory `frontend`. 환경변수 등록:
 - `VITE_API_BASE_URL` = Render 백엔드 공개 URL (예: `https://chaenggyeodeurim-backend.onrender.com/api`)
@@ -2164,26 +2164,24 @@ Vercel 대시보드에서 리포 연결, Root Directory `frontend`. 환경변수
 
 배포 후 확정된 Vercel URL을 Render의 `FRONTEND_ORIGIN` 환경변수에 반영한다.
 
-- [ ] **Step 4: 카카오 개발자 콘솔 Redirect URI 등록**
+- [x] **Step 4: 카카오 개발자 콘솔 Redirect URI 등록** — 완료 (새 앱 "챙겨드림" 생성, 클라이언트 시크릿 비활성화, 닉네임 필수/카카오톡 메시지 전송 선택 동의 설정)
 
 카카오 개발자 콘솔 → 내 애플리케이션 → 카카오 로그인 → Redirect URI에 아래 두 URL 추가:
 - `https://<vercel-url>/oauth/callback`
 - `https://<vercel-url>/parents/kakao-callback`
 
-- [ ] **Step 5: GitHub Actions secret 등록**
+- [x] **Step 5: GitHub Actions secret 등록** — 완료 (`RENDER_DEPLOY_HOOK_URL`)
 
 GitHub 리포 Settings → Secrets and variables → Actions → `RENDER_DEPLOY_HOOK_URL`에 Step 2에서 복사한 Render Deploy Hook URL 등록.
 
-- [ ] **Step 6: master에 push하여 파이프라인 확인**
+- [x] **Step 6: master에 push하여 파이프라인 확인** — 완료. `.github/workflows/deploy.yml`이 `branches: [master]`로 되어 있었으나 GitHub 원격 저장소의 기본 브랜치는 `main`이라 실제로는 전혀 트리거되지 않는 버그를 발견, `main`으로 수정 후 push하여 `backend-test` → `frontend-test` → `deploy` 전체 파이프라인 성공 확인 (commit `611254d`).
 
-`master`에 아무 변경(또는 이번 계획의 마지막 커밋)을 push하고 GitHub Actions 탭에서 `backend-test` → `frontend-test` → `deploy` job이 순서대로 성공하는지 확인한다.
+- [ ] **Step 7: 수동 스모크 체크리스트** — 일부 완료
 
-- [ ] **Step 7: 수동 스모크 체크리스트**
-
-1. 카카오 테스트 계정으로 Vercel URL에 접속해 로그인
-2. 부모님 등록 → 카카오 계정 연동
-3. 복약 스케줄 등록
-4. (선택) 리마인더 발송/확인 링크 클릭 → 대시보드에 완료 상태 반영 확인
-5. 미응답 뱃지 정상 동작 확인
-6. 브라우저 콘솔에 CORS 에러 없음 확인
-7. Render에서 재배포(redeploy) 한 번 실행 후에도 Neon의 데이터가 유지되는지 확인
+1. [x] 카카오 테스트 계정으로 Vercel URL에 접속해 로그인 — 완료 (닉네임 "김종하"로 로그인 성공)
+2. [x] 부모님 등록 — 완료 (등록/삭제 정상 동작 확인, 카카오 계정 연동 자체는 미검증)
+3. [ ] 복약 스케줄 등록 — 미검증
+4. [ ] (선택) 리마인더 발송/확인 링크 클릭 → 대시보드에 완료 상태 반영 확인 — 미검증
+5. [ ] 미응답 뱃지 정상 동작 확인 — 미검증
+6. [x] 브라우저 콘솔에 CORS 에러 없음 확인 — 완료
+7. [x] Render에서 재배포(redeploy) 한 번 실행 후에도 Neon의 데이터가 유지되는지 확인 — 완료 (env var 수정으로 2회 재배포, Neon은 외부 DB라 데이터 유지 구조적으로 보장됨)
