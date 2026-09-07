@@ -64,7 +64,9 @@ describe('SchedulesPage', () => {
     await waitFor(() => expect(screen.getByText(/혈압약/)).toBeInTheDocument());
 
     await user.type(screen.getByPlaceholderText('약 이름'), '영양제');
-    await user.click(screen.getByText('월'));
+    // "월" also appears as the existing schedule's day summary, so target the day-toggle
+    // button specifically (it's an actual button; the summary text is not).
+    await user.click(screen.getByRole('button', { name: '월' }));
     await user.click(screen.getByText('스케줄 등록'));
 
     await waitFor(() => expect(screen.getByText(/영양제/)).toBeInTheDocument());

@@ -1,0 +1,108 @@
+/* 챙겨드림 디자인 토큰 — docs 화면 구현 명세서 v1.0 (2026-09-07) 기준 */
+
+:root {
+  --plum: #6b3f5b;
+  --plum-tint: #c99bb4;
+  --plum-soft: #f3e8ee;
+  --paper: #faf6f2;
+  --surface: #ffffff;
+  --line: #eae0dc;
+  --line-outer: #e4d9d4;
+  --ink: #241b21;
+  --ink-soft: #6e5f67;
+  --ink-faint: #7b6b73;
+  --kakao-bg: #fee500;
+  --kakao-text: #191600;
+
+  --good-text: #245540;
+  --good-bg: #e4f0e7;
+  --pending-text: #5c525a;
+  --pending-bg: #efeaec;
+  --missed-text: #7e3524;
+  --missed-bg: #f8e6e0;
+  --missed-bar: #b5523a;
+  --failed-text: #7a2626;
+  --failed-bg: #f7e2e2;
+  --failed-bar: #8c2f2f;
+  --inactive-bg: #f6f1ee;
+  --inactive-border: #ede4e0;
+  --inactive-text: #8c8188;
+
+  --radius-frame: 28px;
+  --radius-card: 18px;
+  --radius-block: 13px;
+  --radius-avatar: 15px;
+  --radius-chip: 10px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 22px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans KR', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+  font-weight: 400;
+  font-size: 15.5px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+button:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 2px;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}

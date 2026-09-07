@@ -24,7 +24,8 @@ const server = setupServer(
     const id = parseInt(params.id as string);
     parents = parents.filter((p) => p.id !== id);
     return new HttpResponse(null, { status: 204 });
-  })
+  }),
+  http.get('/api/parents/:id/schedules', () => HttpResponse.json([]))
 );
 
 beforeAll(() => server.listen());
@@ -58,7 +59,7 @@ describe('ParentsPage', () => {
   it('lists existing parents', async () => {
     renderPage();
     await waitFor(() => expect(screen.getByText('엄마')).toBeInTheDocument());
-    expect(screen.getByText('(카카오 미연동)')).toBeInTheDocument();
+    expect(screen.getByText('미연동')).toBeInTheDocument();
   });
 
   it('registers a new parent and shows it in the list', async () => {
@@ -66,8 +67,9 @@ describe('ParentsPage', () => {
     renderPage();
     await waitFor(() => expect(screen.getByText('엄마')).toBeInTheDocument());
 
+    await user.click(screen.getByText('＋ 부모님 추가'));
     await user.type(screen.getByPlaceholderText('이름'), '아빠');
-    await user.click(screen.getByText('부모님 등록'));
+    await user.click(screen.getByText('등록하기'));
 
     await waitFor(() => expect(screen.getByText('아빠')).toBeInTheDocument());
   });
