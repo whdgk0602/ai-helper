@@ -1,10 +1,17 @@
 package com.chaenggyeodeurim.kakao;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.IOException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
@@ -81,6 +88,37 @@ class KakaoMessageClientTest {
 
         // medName with quotes - would break string concatenation
         client.sendReminder("acc-1", "메트포르민 500\"mg", "http://localhost:8080/api/logs/1/confirm?token=abc");
+
+        server.verify();
+    }
+
+    @Test
+    void sendReminder_templateObjectUsesButtonsArrayNotButtonTitle() throws IOException {
+        // Kakao's "text" default template ignores the unsupported "button_title" field and
+        // silently delivers a button-less message; a clickable button requires the "buttons" array.
+        RestTemplate restTemplate = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
+        KakaoMessageClient client = new KakaoMessageClient(restTemplate, properties());
+        ObjectMapper objectMapper = new ObjectMapper();
+
+        server.expect(requestTo("http://kakao-test.invalid/v2/api/talk/memo/default/send"))
+                .andExpect(method(POST))
+                .andExpect(request -> {
+                    String body = ((org.springframework.mock.http.client.MockClientHttpRequest) request).getBodyAsString();
+                    String encodedTemplate = body.substring(body.indexOf("template_object=") + "template_object=".length());
+                    String templateJson = URLDecoder.decode(encodedTemplate, StandardCharsets.UTF_8);
+                    JsonNode templateObject = objectMapper.readTree(templateJson);
+
+                    assertThat(templateObject.has("button_title")).isFalse();
+                    JsonNode buttons = templateObject.get("buttons");
+                    assertThat(buttons).isNotNull();
+                    assertThat(buttons.get(0).get("title").asText()).isEqualTo("복용 완료");
+                    assertThat(buttons.get(0).get("link").get("web_url").asText())
+                            .isEqualTo("http://localhost:8080/api/logs/1/confirm?token=abc");
+                })
+                .andRespond(withSuccess("{\"result_code\":0}", MediaType.APPLICATION_JSON));
+
+        client.sendReminder("acc-1", "혈압약", "http://localhost:8080/api/logs/1/confirm?token=abc");
 
         server.verify();
     }

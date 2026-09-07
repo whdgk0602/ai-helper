@@ -35,7 +35,11 @@ public class KakaoMessageClient {
             ObjectNode link = templateObject.putObject("link");
             link.put("web_url", confirmUrl);
             link.put("mobile_web_url", confirmUrl);
-            templateObject.put("button_title", "복용 완료");
+            ObjectNode button = templateObject.putArray("buttons").addObject();
+            button.put("title", "복용 완료");
+            ObjectNode buttonLink = button.putObject("link");
+            buttonLink.put("web_url", confirmUrl);
+            buttonLink.put("mobile_web_url", confirmUrl);
             templateObjectJson = objectMapper.writeValueAsString(templateObject);
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new KakaoApiException("카카오 메시지 템플릿 생성 실패", e);
