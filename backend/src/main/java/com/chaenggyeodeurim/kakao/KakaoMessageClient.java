@@ -4,8 +4,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -17,8 +15,6 @@ import org.springframework.web.client.RestTemplate;
 
 @Component
 public class KakaoMessageClient {
-
-    private static final Logger log = LoggerFactory.getLogger(KakaoMessageClient.class);
 
     private final RestTemplate restTemplate;
     private final KakaoProperties properties;
@@ -57,16 +53,12 @@ public class KakaoMessageClient {
         headers.setBearerAuth(accessToken);
         HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(body, headers);
 
-        log.info("Kakao send template_object: {}", templateObjectJson);
-
         String responseBody;
         try {
             responseBody = restTemplate.postForEntity(properties.getMessage().getSendUri(), request, String.class).getBody();
         } catch (RestClientException e) {
             throw new KakaoApiException("카카오톡 메시지 발송 실패", e);
         }
-
-        log.info("Kakao send response: {}", responseBody);
 
         verifyResultCode(responseBody);
     }
