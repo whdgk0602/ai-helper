@@ -2164,7 +2164,7 @@ Vercel 대시보드에서 리포 연결, Root Directory `frontend`. 환경변수
 
 배포 후 확정된 Vercel URL을 Render의 `FRONTEND_ORIGIN` 환경변수에 반영한다.
 
-- [x] **Step 4: 카카오 개발자 콘솔 Redirect URI 등록** — 완료 (새 앱 "챙겨드림" 생성, 클라이언트 시크릿 비활성화, 닉네임 필수/카카오톡 메시지 전송 선택 동의 설정)
+- [x] **Step 4: 카카오 개발자 콘솔 Redirect URI 등록** — 완료 (새 앱 "챙겨드림" 생성, 클라이언트 시크릿 비활성화, 닉네임 필수/카카오톡 메시지 전송 선택 동의 설정, [앱 > 제품 링크 관리]에 Render 백엔드 도메인 등록 — 이게 없으면 카카오톡 메시지의 버튼 링크가 렌더링되지 않음)
 
 카카오 개발자 콘솔 → 내 애플리케이션 → 카카오 로그인 → Redirect URI에 아래 두 URL 추가:
 - `https://<vercel-url>/oauth/callback`
@@ -2176,12 +2176,12 @@ GitHub 리포 Settings → Secrets and variables → Actions → `RENDER_DEPLOY_
 
 - [x] **Step 6: master에 push하여 파이프라인 확인** — 완료. `.github/workflows/deploy.yml`이 `branches: [master]`로 되어 있었으나 GitHub 원격 저장소의 기본 브랜치는 `main`이라 실제로는 전혀 트리거되지 않는 버그를 발견, `main`으로 수정 후 push하여 `backend-test` → `frontend-test` → `deploy` 전체 파이프라인 성공 확인 (commit `611254d`).
 
-- [ ] **Step 7: 수동 스모크 체크리스트** — 일부 완료
+- [x] **Step 7: 수동 스모크 체크리스트** — 완료
 
 1. [x] 카카오 테스트 계정으로 Vercel URL에 접속해 로그인 — 완료 (닉네임 "김종하"로 로그인 성공)
-2. [x] 부모님 등록 — 완료 (등록/삭제 정상 동작 확인, 카카오 계정 연동 자체는 미검증)
-3. [ ] 복약 스케줄 등록 — 미검증
-4. [ ] (선택) 리마인더 발송/확인 링크 클릭 → 대시보드에 완료 상태 반영 확인 — 미검증
-5. [ ] 미응답 뱃지 정상 동작 확인 — 미검증
+2. [x] 부모님 등록 — 완료 (등록/삭제/카카오 계정 연동까지 정상 동작 확인)
+3. [x] 복약 스케줄 등록 — 완료. 등록 직후 메시지가 안 오는 문제를 발견 → 원인은 Render 서버가 UTC로 동작해 KST 입력 시각과 어긋난 것이었음. `TZ=Asia/Seoul` 환경변수 추가로 해결.
+4. [x] 리마인더 발송/확인 링크 클릭 → 대시보드에 완료 상태 반영 확인 — 완료. 두 가지 버그를 발견해 수정: (1) `KakaoMessageClient`가 text 타입 템플릿에서 무시되는 `button_title` 필드를 쓰고 있어 버튼 없이 발송됨 → `buttons` 배열로 수정 (commit `9e3bc99`). (2) 카카오 개발자 콘솔의 [제품 링크 관리]에 웹 도메인이 하나도 등록돼 있지 않아 버튼 링크가 렌더링되지 않음 → Render 백엔드 도메인(`https://ai-helper-lwbv.onrender.com`) 등록으로 해결. 이후 실제 카카오톡에서 버튼 클릭 → 로그 상태 "복용 완료"로 반영 확인.
+5. [x] 미응답 뱃지 정상 동작 확인 — 완료 (`MISSED_TIMEOUT`을 초과한 스케줄로 즉시 미응답 처리를 유발해 검증, 헤더에 "미응답 1건" 표시 확인)
 6. [x] 브라우저 콘솔에 CORS 에러 없음 확인 — 완료
-7. [x] Render에서 재배포(redeploy) 한 번 실행 후에도 Neon의 데이터가 유지되는지 확인 — 완료 (env var 수정으로 2회 재배포, Neon은 외부 DB라 데이터 유지 구조적으로 보장됨)
+7. [x] Render에서 재배포(redeploy) 한 번 실행 후에도 Neon의 데이터가 유지되는지 확인 — 완료 (env var 수정으로 여러 차례 재배포, Neon은 외부 DB라 데이터 유지 구조적으로 보장됨)
