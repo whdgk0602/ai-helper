@@ -1,10 +1,13 @@
-import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { UNAUTHORIZED_EVENT } from '../api/client';
 import type { CurrentUser } from '../api/auth';
 
 const STORAGE_KEY = 'chaenggyeodeurim.currentUser';
 
 interface AuthContextValue {
   user: CurrentUser | null;
+  /** 401로 세션이 끊겼을 때 true. 로그인 화면에서 "로그인이 만료되었어요"를 보여줍니다. */
+  sessionExpired: boolean;
   login: (user: CurrentUser) => void;
   logout: () => void;
 }
@@ -23,20 +26,32 @@ function readStoredUser(): CurrentUser | null {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(() => readStoredUser());
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      setUser(null);
+      setSessionExpired(true);
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+  }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
+      sessionExpired,
       login: (loggedInUser: CurrentUser) => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(loggedInUser));
         setUser(loggedInUser);
+        setSessionExpired(false);
       },
       logout: () => {
         localStorage.removeItem(STORAGE_KEY);
         setUser(null);
       },
     }),
-    [user]
+    [user, sessionExpired]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

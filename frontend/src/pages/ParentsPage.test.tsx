@@ -1,92 +1,159 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { MemoryRouter } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AuthProvider } from '../auth/AuthContext';
+import { renderRoute } from '../test/renderWithProviders';
 import { ParentsPage } from './ParentsPage';
 
-// State management for MSW handlers
-let parents = [{ id: 10, name: '엄마', kakaoTestUserId: null, phone: null, kakaoLinked: false }];
-let nextId = 11;
+type P = { id: number; name: string; kakaoTestUserId: null; phone: string | null; kakaoLinked: boolean };
+const initial = (): P[] => [
+  { id: 10, name: '김영숙', kakaoTestUserId: null, phone: '010-1234-5678', kakaoLinked: true },
+  { id: 11, name: '박정호', kakaoTestUserId: null, phone: null, kakaoLinked: false },
+];
+let parents = initial();
+let nextId = 12;
+let missed = { count: 0, latestScheduleId: null as number | null };
 
 const server = setupServer(
   http.get('/api/users/1/parents', () => HttpResponse.json([...parents])),
   http.post('/api/users/1/parents', async ({ request }) => {
-    const body = (await request.json()) as { name: string };
-    const newParent = { id: nextId++, name: body.name, kakaoTestUserId: null, phone: null, kakaoLinked: false };
-    parents.push(newParent);
-    return HttpResponse.json(newParent);
+    const body = (await request.json()) as { name: string; phone?: string };
+    const created = { id: nextId++, name: body.name, kakaoTestUserId: null, phone: body.phone ?? null, kakaoLinked: false };
+    parents.push(created);
+    return HttpResponse.json(created);
   }),
   http.delete('/api/parents/:id', ({ params }) => {
-    const id = parseInt(params.id as string);
-    parents = parents.filter((p) => p.id !== id);
+    parents = parents.filter((p) => p.id !== Number(params.id));
     return new HttpResponse(null, { status: 204 });
   }),
-  http.get('/api/parents/:id/schedules', () => HttpResponse.json([]))
+  http.get('/api/parents/10/schedules', () =>
+    HttpResponse.json([
+      { id: 1, medName: '혈압약', reminderTime: '08:00', daysOfWeek: ['MONDAY'], active: true },
+      { id: 2, medName: '영양제', reminderTime: '13:00', daysOfWeek: ['MONDAY'], active: true },
+    ])
+  ),
+  http.get('/api/parents/:id/schedules', () => HttpResponse.json([])),
+  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json(missed))
 );
 
 beforeAll(() => server.listen());
 afterEach(() => {
   server.resetHandlers();
-  parents = [{ id: 10, name: '엄마', kakaoTestUserId: null, phone: null, kakaoLinked: false }];
-  nextId = 11;
+  parents = initial();
+  nextId = 12;
+  missed = { count: 0, latestScheduleId: null };
 });
 afterAll(() => server.close());
 
-function renderPage() {
-  localStorage.setItem(
-    'chaenggyeodeurim.currentUser',
-    JSON.stringify({ id: 1, kakaoId: 'kakao-1', name: '김보호', email: null })
-  );
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <MemoryRouter>
-          <ParentsPage />
-        </MemoryRouter>
-      </AuthProvider>
-    </QueryClientProvider>
-  );
-}
+const renderPage = () => renderRoute(<ParentsPage />, { path: '/parents', url: '/parents' });
 
 describe('ParentsPage', () => {
   beforeEach(() => localStorage.clear());
 
-  it('lists existing parents', async () => {
+  it('lists parents with phone, Kakao link status and schedule count', async () => {
     renderPage();
-    await waitFor(() => expect(screen.getByText('엄마')).toBeInTheDocument());
-    expect(screen.getByText('미연동')).toBeInTheDocument();
+
+    const kim = await screen.findByRole('article', { name: '김영숙' });
+    expect(within(kim).getByText('010-1234-5678')).toBeInTheDocument();
+    expect(within(kim).getByText('카카오 연동됨')).toBeInTheDocument();
+    expect(await within(kim).findByText('복약 스케줄 2개')).toBeInTheDocument();
+
+    const park = screen.getByRole('article', { name: '박정호' });
+    expect(within(park).getByText('전화번호 없음')).toBeInTheDocument();
+    expect(within(park).getByText('카카오 미연동')).toBeInTheDocument();
+    expect(within(park).getByRole('button', { name: '카카오 계정 연동하기' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '부모님 2분' })).toBeInTheDocument();
   });
 
-  it('registers a new parent and shows it in the list', async () => {
+  it('shows the large missed band linking to the latest missed schedule', async () => {
+    missed = { count: 1, latestScheduleId: 7 };
+    renderPage();
+
+    const band = await screen.findByRole('link', { name: /미응답 1건/ });
+    expect(band).toHaveAttribute('href', '/schedules/7/logs');
+  });
+
+  it('shows the all-clear band when there is nothing missed', async () => {
+    renderPage();
+    expect(await screen.findByText('오늘 예정된 복약 모두 확인')).toBeInTheDocument();
+  });
+
+  it('hides the band instead of claiming all-clear when the count fails to load', async () => {
+    server.use(http.get('/api/users/1/missed-logs-count', () => new HttpResponse(null, { status: 500 })));
+    renderPage();
+
+    await screen.findByRole('article', { name: '김영숙' });
+    await waitFor(() => expect(screen.queryByRole('status', { name: /미응답 건수/ })).not.toBeInTheDocument());
+    expect(screen.queryByText('오늘 예정된 복약 모두 확인')).not.toBeInTheDocument();
+  });
+
+  it('registers a parent from the sheet and requires a name', async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(screen.getByText('엄마')).toBeInTheDocument());
+    await screen.findByRole('article', { name: '김영숙' });
 
-    await user.click(screen.getByText('＋ 부모님 추가'));
-    await user.type(screen.getByPlaceholderText('이름'), '아빠');
-    await user.click(screen.getByText('등록하기'));
+    await user.click(screen.getByRole('button', { name: '부모님 등록' }));
+    const sheet = screen.getByRole('dialog', { name: '부모님 등록' });
+    await user.click(within(sheet).getByRole('button', { name: '등록하기' }));
+    expect(within(sheet).getByText('이름을 입력해 주세요')).toBeInTheDocument();
+    expect(within(sheet).getByLabelText(/이름/)).toHaveAttribute('aria-invalid', 'true');
 
-    await waitFor(() => expect(screen.getByText('아빠')).toBeInTheDocument());
+    await user.type(within(sheet).getByLabelText(/이름/), '이순자');
+    await user.type(within(sheet).getByLabelText(/전화번호/), '010-2222-3333');
+    await user.click(within(sheet).getByRole('button', { name: '등록하기' }));
+
+    expect(await screen.findByRole('article', { name: '이순자' })).toBeInTheDocument();
+    expect(screen.getByText('010-2222-3333')).toBeInTheDocument();
   });
 
-  it('deletes a parent', async () => {
+  it('asks for confirmation with the real schedule count before deleting', async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(screen.getByText('엄마')).toBeInTheDocument());
+    const kim = await screen.findByRole('article', { name: '김영숙' });
+    await within(kim).findByText('복약 스케줄 2개');
 
-    await user.click(screen.getByText('삭제'));
+    await user.click(within(kim).getByRole('button', { name: '김영숙 삭제' }));
+    const sheet = screen.getByRole('dialog', { name: '김영숙 님을 삭제할까요?' });
+    expect(within(sheet).getByText(/복약 스케줄 2개와 복용 이력이/)).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: '그대로 두기' })).toHaveFocus();
 
-    await waitFor(() => expect(screen.queryByText('엄마')).not.toBeInTheDocument());
+    await user.click(within(sheet).getByRole('button', { name: '삭제하기' }));
+
+    await waitFor(() => expect(screen.queryByRole('article', { name: '김영숙' })).not.toBeInTheDocument());
   });
 
-  it('shows a link button only for unlinked parents', async () => {
+  it('keeps the parent when the deletion is cancelled', async () => {
+    const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(screen.getByText('엄마')).toBeInTheDocument());
-    expect(screen.getByText('카카오 계정 연동하기')).toBeInTheDocument();
+    const park = await screen.findByRole('article', { name: '박정호' });
+
+    await user.click(within(park).getByRole('button', { name: '박정호 삭제' }));
+    await user.click(screen.getByRole('button', { name: '그대로 두기' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('article', { name: '박정호' })).toBeInTheDocument();
+  });
+
+  it('shows the empty state when no parents are registered', async () => {
+    parents = [];
+    renderPage();
+    expect(await screen.findByText(/첫 번째 부모님을/)).toBeInTheDocument();
+  });
+
+  it('shows a retryable error when the list fails to load', async () => {
+    server.use(http.get('/api/users/1/parents', () => new HttpResponse(null, { status: 500 })));
+    renderPage();
+
+    expect(await screen.findByText(/불러오지 못했어요/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 불러오기' })).toBeInTheDocument();
+  });
+
+  it('shows the network screen when the server cannot be reached', async () => {
+    server.use(http.get('/api/users/1/parents', () => HttpResponse.error()));
+    renderPage();
+
+    expect(await screen.findByText(/인터넷 연결이/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
   });
 });

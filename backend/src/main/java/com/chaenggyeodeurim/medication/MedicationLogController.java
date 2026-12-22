@@ -12,11 +12,22 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.core.io.ClassPathResource;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
 
 @RestController
 public class MedicationLogController {
+
+    private static final String SUCCESS_PAGE = loadPage("success.html");
+    private static final String INVALID_LINK_PAGE = loadPage("invalid-link.html");
+    private static final String NOT_FOUND_PAGE = loadPage("not-found.html");
 
     private final MedicationLogService logService;
 
@@ -32,31 +43,40 @@ public class MedicationLogController {
     @GetMapping("/api/users/{userId}/missed-logs-count")
     public MissedLogsCountResponse missedLogsCount(@PathVariable Long userId, HttpServletRequest request) {
         OwnershipGuard.requireOwner(userId, AuthInterceptor.currentUserId(request));
-        return new MissedLogsCountResponse(logService.countMissedLogs(userId));
+        return logService.missedSummary(userId, LocalDateTime.now());
     }
 
     @GetMapping(value = "/api/logs/{logId}/confirm", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> confirm(@PathVariable Long logId, @RequestParam String token) {
         logService.markCompleted(logId, token);
-        return ResponseEntity.ok(htmlPage("복용 확인 완료", "복용 확인이 완료되었습니다. 감사합니다!"));
+        return htmlResponse(HttpStatus.OK, SUCCESS_PAGE);
     }
 
     @ExceptionHandler(InvalidConfirmTokenException.class)
     public ResponseEntity<String> handleInvalidToken() {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .contentType(MediaType.TEXT_HTML)
-                .body(htmlPage("확인 실패", "유효하지 않은 링크입니다."));
+        return htmlResponse(HttpStatus.FORBIDDEN, INVALID_LINK_PAGE);
     }
 
     @ExceptionHandler(NoSuchElementException.class)
     public ResponseEntity<String> handleNotFound() {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .contentType(MediaType.TEXT_HTML)
-                .body(htmlPage("확인 실패", "존재하지 않는 알림입니다."));
+        return htmlResponse(HttpStatus.NOT_FOUND, NOT_FOUND_PAGE);
     }
 
-    private String htmlPage(String title, String message) {
-        return "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>" + title
-                + "</title></head><body><h1>" + title + "</h1><p>" + message + "</p></body></html>";
+    private static ResponseEntity<String> htmlResponse(HttpStatus status, String body) {
+        return ResponseEntity.status(status)
+                .contentType(new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8))
+                .body(body);
+    }
+
+    /**
+     * 부모님이 카카오톡 버튼을 누른 뒤 보는 화면. 외부 파일·스크립트가 없는 단일 HTML이라
+     * 기동 시 한 번 읽어 그대로 응답한다 (디자인 원본: chaenggyeodream-handoff/parent-confirm).
+     */
+    private static String loadPage(String name) {
+        try (InputStream in = new ClassPathResource("confirm-pages/" + name).getInputStream()) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("확인 화면을 읽지 못했습니다: " + name, e);
+        }
     }
 }

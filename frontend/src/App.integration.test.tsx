@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ const server = setupServer(
     HttpResponse.json([{ id: 10, name: '엄마', kakaoTestUserId: null, phone: null, kakaoLinked: true }])
   ),
   http.get('/api/parents/10/schedules', () => HttpResponse.json([])),
-  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: 0 }))
+  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: 0, latestScheduleId: null }))
 );
 
 beforeAll(() => server.listen());
@@ -30,13 +30,29 @@ describe('App integration', () => {
 
     render(<App />);
 
-    await waitFor(() => expect(screen.getByText('엄마')).toBeInTheDocument());
-    expect(screen.getByText('부모님 목록')).toBeInTheDocument();
-    expect(screen.getByText(/김보호님/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('article', { name: '엄마' })).toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: '부모님 1분' })).toBeInTheDocument();
+    expect(screen.getByText('김보호 님')).toBeInTheDocument();
   });
 
   it('shows the login page for an unauthenticated visitor at /', () => {
     render(<App />);
-    expect(screen.getByText('카카오로 시작하기')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '카카오 로그인' })).toBeInTheDocument();
+    expect(screen.queryByText('로그인이 만료되었어요')).not.toBeInTheDocument();
+  });
+
+  it('sends the user back to login with an expiry notice when the session is rejected', async () => {
+    server.use(http.get('/api/users/1/parents', () => new HttpResponse(null, { status: 401 })));
+    localStorage.setItem(
+      'chaenggyeodeurim.currentUser',
+      JSON.stringify({ id: 1, kakaoId: 'kakao-1', name: '김보호', email: null, token: 'old' })
+    );
+
+    render(<App />);
+
+    expect(await screen.findByText('로그인이 만료되었어요')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '카카오 로그인' })).toBeInTheDocument();
+    expect(localStorage.getItem('chaenggyeodeurim.currentUser')).toBeNull();
+    await act(async () => {});
   });
 });

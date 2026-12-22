@@ -190,4 +190,47 @@ class MedicationScheduleControllerTest {
                         .header("Authorization", "Bearer " + otherUsersToken))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void getSchedule_returnsScheduleWithParentName() throws Exception {
+        User user = userRepository.save(new User("kakao-sched-get", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(user, "김영숙", "kakao-test-get", "010-0000-0000"));
+        MedicationSchedule schedule = scheduleRepository.save(new MedicationSchedule(
+                parent, "혈압약", java.time.LocalTime.of(8, 0), Set.of(java.time.DayOfWeek.MONDAY)));
+        String token = tokenService.issue(user.getId());
+
+        mockMvc.perform(get("/api/schedules/" + schedule.getId())
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(schedule.getId()))
+                .andExpect(jsonPath("$.medName").value("혈압약"))
+                .andExpect(jsonPath("$.reminderTime").value("08:00"))
+                .andExpect(jsonPath("$.daysOfWeek[0]").value("MONDAY"))
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.parentId").value(parent.getId()))
+                .andExpect(jsonPath("$.parentName").value("김영숙"));
+    }
+
+    @Test
+    void getSchedule_asDifferentUser_returnsForbidden() throws Exception {
+        User owner = userRepository.save(new User("kakao-sched-get-owner", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-get-2", "010-0000-0000"));
+        MedicationSchedule schedule = scheduleRepository.save(new MedicationSchedule(
+                parent, "혈압약", java.time.LocalTime.of(8, 0), Set.of(java.time.DayOfWeek.MONDAY)));
+        String otherUsersToken = tokenService.issue(owner.getId() + 999);
+
+        mockMvc.perform(get("/api/schedules/" + schedule.getId())
+                        .header("Authorization", "Bearer " + otherUsersToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getSchedule_unknownId_returnsNotFound() throws Exception {
+        User user = userRepository.save(new User("kakao-sched-get-404", "자녀A", "a@example.com"));
+        String token = tokenService.issue(user.getId());
+
+        mockMvc.perform(get("/api/schedules/999999")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+    }
 }

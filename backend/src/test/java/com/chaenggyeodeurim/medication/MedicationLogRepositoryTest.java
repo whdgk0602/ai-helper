@@ -107,8 +107,41 @@ class MedicationLogRepositoryTest {
         otherMissed.markMissed();
         logRepository.save(otherMissed);
 
-        long count = logRepository.countByStatusAndSchedule_Parent_User_Id(MedicationLogStatus.MISSED, owner.getId());
+        long count = logRepository.countByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
+                MedicationLogStatus.MISSED, owner.getId(), LocalDateTime.of(2026, 8, 1, 0, 0));
 
         assertThat(count).isEqualTo(1);
+    }
+
+    @Test
+    void missedQueries_ignoreLogsBeforeSinceAndReturnLatestFirst() {
+        User owner = userRepository.save(new User("kakao-owner-2", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-3", "010-0000-0000"));
+        MedicationSchedule morning = scheduleRepository.save(
+                new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
+        MedicationSchedule evening = scheduleRepository.save(
+                new MedicationSchedule(parent, "당뇨약", LocalTime.of(19, 0), Set.of(DayOfWeek.MONDAY)));
+
+        MedicationLog tooOld = new MedicationLog(evening, LocalDateTime.of(2026, 12, 15, 19, 0));
+        tooOld.markMissed();
+        logRepository.save(tooOld);
+        MedicationLog earlier = new MedicationLog(evening, LocalDateTime.of(2026, 12, 18, 19, 0));
+        earlier.markMissed();
+        logRepository.save(earlier);
+        MedicationLog latest = new MedicationLog(morning, LocalDateTime.of(2026, 12, 21, 8, 0));
+        latest.markMissed();
+        logRepository.save(latest);
+
+        LocalDateTime since = LocalDateTime.of(2026, 12, 16, 0, 0);
+
+        long count = logRepository.countByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
+                MedicationLogStatus.MISSED, owner.getId(), since);
+        Optional<MedicationLog> first = logRepository
+                .findFirstByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqualOrderByScheduledAtDesc(
+                        MedicationLogStatus.MISSED, owner.getId(), since);
+
+        assertThat(count).isEqualTo(2);
+        assertThat(first).isPresent();
+        assertThat(first.get().getSchedule().getId()).isEqualTo(morning.getId());
     }
 }

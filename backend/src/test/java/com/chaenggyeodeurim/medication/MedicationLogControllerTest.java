@@ -12,12 +12,17 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.http.MediaType;
+
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Set;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -59,7 +64,15 @@ class MedicationLogControllerTest {
                 .andExpect(jsonPath("$[0].status").value("PENDING"));
 
         mockMvc.perform(get("/api/logs/" + log.getId() + "/confirm").param("token", log.getConfirmToken()))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                .andExpect(content().string(containsString("완료되었습니다")))
+                .andExpect(content().string(containsString("이 화면은 닫으셔도 됩니다")));
+
+        // 같은 링크를 다시 눌러도 성공 화면을 보여준다
+        mockMvc.perform(get("/api/logs/" + log.getId() + "/confirm").param("token", log.getConfirmToken()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("완료되었습니다")));
 
         mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs")
                         .header("Authorization", "Bearer " + token))
@@ -77,7 +90,8 @@ class MedicationLogControllerTest {
         String token = tokenService.issue(user.getId());
 
         mockMvc.perform(get("/api/logs/" + log.getId() + "/confirm").param("token", "wrong-token"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().string(containsString("유효하지 않은 링크")));
 
         mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs")
                         .header("Authorization", "Bearer " + token))
@@ -91,16 +105,46 @@ class MedicationLogControllerTest {
         Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-3", "010-0000-0000"));
         MedicationSchedule schedule = scheduleRepository.save(
                 new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
-        MedicationLog missed = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0));
-        missed.markMissed();
-        logRepository.save(missed);
-        logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 25, 8, 0)));
+        MedicationSchedule otherSchedule = scheduleRepository.save(
+                new MedicationSchedule(parent, "당뇨약", LocalTime.of(9, 0), Set.of(DayOfWeek.MONDAY)));
+        LocalDateTime today8 = LocalDate.now().atTime(8, 0);
+
+        MedicationLog oldMissed = new MedicationLog(otherSchedule, today8.minusDays(10));
+        oldMissed.markMissed();
+        logRepository.save(oldMissed);
+        MedicationLog earlierMissed = new MedicationLog(otherSchedule, today8.minusDays(3));
+        earlierMissed.markMissed();
+        logRepository.save(earlierMissed);
+        MedicationLog latestMissed = new MedicationLog(schedule, today8.minusDays(1));
+        latestMissed.markMissed();
+        logRepository.save(latestMissed);
+        logRepository.save(new MedicationLog(schedule, today8));
         String token = tokenService.issue(user.getId());
 
         mockMvc.perform(get("/api/users/" + user.getId() + "/missed-logs-count")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.count").value(1));
+                .andExpect(jsonPath("$.count").value(2))
+                .andExpect(jsonPath("$.latestScheduleId").value(schedule.getId()));
+    }
+
+    @Test
+    void missedLogsCount_withNoRecentMissed_returnsZeroAndNullSchedule() throws Exception {
+        User user = userRepository.save(new User("kakao-log-ctrl-6", "자녀A", "a@example.com"));
+        String token = tokenService.issue(user.getId());
+
+        mockMvc.perform(get("/api/users/" + user.getId() + "/missed-logs-count")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(0))
+                .andExpect(jsonPath("$.latestScheduleId").doesNotExist());
+    }
+
+    @Test
+    void confirmForUnknownLog_returnsNotFoundPage() throws Exception {
+        mockMvc.perform(get("/api/logs/999999/confirm").param("token", "any"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(containsString("존재하지 않는 알림")));
     }
 
     @Test

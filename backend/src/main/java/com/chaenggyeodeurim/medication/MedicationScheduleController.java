@@ -43,6 +43,11 @@ public class MedicationScheduleController {
                 .stream().map(ScheduleResponse::from).toList();
     }
 
+    @GetMapping("/api/schedules/{id}")
+    public ScheduleDetailResponse get(@PathVariable Long id, HttpServletRequest httpRequest) {
+        return scheduleService.getSchedule(id, AuthInterceptor.currentUserId(httpRequest));
+    }
+
     @PatchMapping("/api/schedules/{id}/active")
     public ResponseEntity<Void> setActive(@PathVariable Long id, @Valid @RequestBody ScheduleActiveRequest request,
                                            HttpServletRequest httpRequest) {

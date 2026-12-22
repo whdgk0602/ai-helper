@@ -9,6 +9,6 @@ describe('App', () => {
 
   it('redirects unauthenticated users to the login page', () => {
     render(<App />);
-    expect(screen.getByText('카카오로 시작하기')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '카카오 로그인' })).toBeInTheDocument();
   });
 });

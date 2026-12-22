@@ -31,12 +31,12 @@ public class KakaoMessageClient {
         try {
             ObjectNode templateObject = objectMapper.createObjectNode();
             templateObject.put("object_type", "text");
-            templateObject.put("text", medName + " 복용하셨나요? 아래 버튼을 눌러 확인해주세요.");
+            templateObject.put("text", medName + " 드실 시간이에요.\n약을 드신 다음, 아래 버튼을 한 번 눌러 주세요.");
             ObjectNode link = templateObject.putObject("link");
             link.put("web_url", confirmUrl);
             link.put("mobile_web_url", confirmUrl);
             ObjectNode button = templateObject.putArray("buttons").addObject();
-            button.put("title", "복용 완료");
+            button.put("title", "약 먹었어요");
             ObjectNode buttonLink = button.putObject("link");
             buttonLink.put("web_url", confirmUrl);
             buttonLink.put("mobile_web_url", confirmUrl);

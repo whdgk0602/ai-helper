@@ -1,94 +1,149 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { renderRoute } from '../test/renderWithProviders';
 import { SchedulesPage } from './SchedulesPage';
 
-let schedules = [{ id: 20, medName: '혈압약', reminderTime: '08:00', daysOfWeek: ['MONDAY'], active: true }];
-let nextId = 21;
+type S = { id: number; medName: string; reminderTime: string; daysOfWeek: string[]; active: boolean };
+const ALL = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+const initial = (): S[] => [
+  { id: 20, medName: '혈압약', reminderTime: '08:00', daysOfWeek: ALL, active: true },
+  { id: 21, medName: '감기약', reminderTime: '19:00', daysOfWeek: ['MONDAY', 'WEDNESDAY', 'FRIDAY'], active: false },
+];
+let schedules = initial();
+let nextId = 22;
 
 const server = setupServer(
+  http.get('/api/users/1/parents', () =>
+    HttpResponse.json([{ id: 10, name: '김영숙', kakaoTestUserId: null, phone: null, kakaoLinked: true }])
+  ),
   http.get('/api/parents/10/schedules', () => HttpResponse.json([...schedules])),
   http.post('/api/parents/10/schedules', async ({ request }) => {
-    const body = (await request.json()) as { medName: string; reminderTime: string; daysOfWeek: string[] };
-    const newSchedule = { id: nextId++, ...body, active: true };
-    schedules.push(newSchedule);
-    return HttpResponse.json(newSchedule);
+    const body = (await request.json()) as Omit<S, 'id' | 'active'>;
+    const created = { id: nextId++, ...body, active: true };
+    schedules.push(created);
+    return HttpResponse.json(created);
   }),
   http.patch('/api/schedules/:id/active', async ({ params, request }) => {
-    const id = parseInt(params.id as string);
     const body = (await request.json()) as { active: boolean };
-    schedules = schedules.map((s) => (s.id === id ? { ...s, active: body.active } : s));
+    schedules = schedules.map((s) => (s.id === Number(params.id) ? { ...s, active: body.active } : s));
     return new HttpResponse(null, { status: 200 });
   }),
   http.delete('/api/schedules/:id', ({ params }) => {
-    const id = parseInt(params.id as string);
-    schedules = schedules.filter((s) => s.id !== id);
+    schedules = schedules.filter((s) => s.id !== Number(params.id));
     return new HttpResponse(null, { status: 204 });
-  })
+  }),
+  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: 0, latestScheduleId: null }))
 );
 
 beforeAll(() => server.listen());
 afterEach(() => {
   server.resetHandlers();
-  schedules = [{ id: 20, medName: '혈압약', reminderTime: '08:00', daysOfWeek: ['MONDAY'], active: true }];
-  nextId = 21;
+  schedules = initial();
+  nextId = 22;
 });
 afterAll(() => server.close());
 
-function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/parents/10/schedules']}>
-        <Routes>
-          <Route path="/parents/:parentId/schedules" element={<SchedulesPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>
-  );
-}
+const renderPage = () =>
+  renderRoute(<SchedulesPage />, { path: '/parents/:parentId/schedules', url: '/parents/10/schedules' });
 
 describe('SchedulesPage', () => {
-  it('lists existing schedules', async () => {
+  beforeEach(() => localStorage.clear());
+
+  it('lists schedules with time, days summary and on/off state', async () => {
     renderPage();
-    await waitFor(() => expect(screen.getByText(/혈압약/)).toBeInTheDocument());
+
+    const bp = await screen.findByRole('article', { name: '혈압약' });
+    expect(within(bp).getByText('08:00')).toBeInTheDocument();
+    expect(within(bp).getByText('매일')).toBeInTheDocument();
+    expect(within(bp).getByRole('switch', { name: '혈압약 알림' })).toHaveAttribute('aria-checked', 'true');
+
+    const cold = screen.getByRole('article', { name: '감기약' });
+    expect(within(cold).getByText('월·수·금')).toBeInTheDocument();
+    expect(within(cold).getByText('꺼짐')).toBeInTheDocument();
+    expect(cold).toHaveClass('card--inactive');
+    expect(within(cold).getByRole('link', { name: /복용 이력/ })).toHaveAttribute('href', '/schedules/21/logs');
   });
 
-  it('registers a new schedule', async () => {
-    const user = userEvent.setup();
+  it('shows the parent name in the breadcrumb with a back link to the list', async () => {
     renderPage();
-    await waitFor(() => expect(screen.getByText(/혈압약/)).toBeInTheDocument());
-
-    await user.type(screen.getByPlaceholderText('약 이름'), '영양제');
-    // "월" also appears as the existing schedule's day summary, so target the day-toggle
-    // button specifically (it's an actual button; the summary text is not).
-    await user.click(screen.getByRole('button', { name: '월' }));
-    await user.click(screen.getByText('스케줄 등록'));
-
-    await waitFor(() => expect(screen.getByText(/영양제/)).toBeInTheDocument());
+    const nav = screen.getByRole('navigation', { name: '현재 위치' });
+    expect(await within(nav).findByText('김영숙')).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: '부모님 목록(으)로 돌아가기' })).toHaveAttribute('href', '/parents');
   });
 
-  it('toggles a schedule active state', async () => {
+  it('registers a schedule; register stays disabled until a day is picked', async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(screen.getByText(/혈압약/)).toBeInTheDocument());
+    await screen.findByRole('article', { name: '혈압약' });
 
-    await user.click(screen.getByText('비활성화'));
+    await user.click(screen.getByRole('button', { name: '스케줄 등록' }));
+    const sheet = screen.getByRole('dialog', { name: '스케줄 등록' });
+    await user.type(within(sheet).getByLabelText('약 이름'), '관절 영양제');
+    expect(within(sheet).getByText('요일을 하나 이상 골라 주세요')).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: '등록하기' })).toBeDisabled();
 
-    await waitFor(() => expect(screen.getByText('활성화')).toBeInTheDocument());
+    for (const day of ['월', '수', '금']) {
+      await user.click(within(sheet).getByRole('button', { name: day }));
+    }
+    expect(within(sheet).getByRole('button', { name: '월' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(sheet).getByText('매주 월·수·금 08:00에 알려드려요')).toBeInTheDocument();
+
+    await user.click(within(sheet).getByRole('button', { name: '등록하기' }));
+
+    expect(await screen.findByRole('article', { name: '관절 영양제' })).toBeInTheDocument();
   });
 
-  it('deletes a schedule', async () => {
+  it('toggles a schedule off immediately', async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(screen.getByText(/혈압약/)).toBeInTheDocument());
+    const toggle = await screen.findByRole('switch', { name: '혈압약 알림' });
 
-    await user.click(screen.getByText('삭제'));
+    await user.click(toggle);
 
-    await waitFor(() => expect(screen.queryByText(/혈압약/)).not.toBeInTheDocument());
+    expect(screen.getByRole('switch', { name: '혈압약 알림' })).toHaveAttribute('aria-checked', 'false');
+    await waitFor(() => expect(schedules.find((s) => s.id === 20)?.active).toBe(false));
+  });
+
+  it('reverts the toggle when saving fails', async () => {
+    server.use(http.patch('/api/schedules/:id/active', () => new HttpResponse(null, { status: 500 })));
+    const user = userEvent.setup();
+    renderPage();
+    const toggle = await screen.findByRole('switch', { name: '혈압약 알림' });
+
+    await user.click(toggle);
+
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: '혈압약 알림' })).toHaveAttribute('aria-checked', 'true')
+    );
+  });
+
+  it('deletes a schedule after confirmation', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const bp = await screen.findByRole('article', { name: '혈압약' });
+
+    await user.click(within(bp).getByRole('button', { name: '혈압약 삭제' }));
+    const sheet = screen.getByRole('dialog', { name: '혈압약 스케줄을 삭제할까요?' });
+    await user.click(within(sheet).getByRole('button', { name: '삭제하기' }));
+
+    await waitFor(() => expect(screen.queryByRole('article', { name: '혈압약' })).not.toBeInTheDocument());
+  });
+
+  it('shows the empty state', async () => {
+    schedules = [];
+    renderPage();
+    expect(await screen.findByText('아직 등록한 약이 없어요')).toBeInTheDocument();
+  });
+
+  it('shows the forbidden screen for another user’s parent', async () => {
+    server.use(
+      http.get('/api/parents/10/schedules', () => HttpResponse.json({ error: '접근 권한이 없습니다.' }, { status: 403 }))
+    );
+    renderPage();
+    expect(await screen.findByText('이 화면을 볼 권한이 없어요')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '내 부모님 목록으로' })).toHaveAttribute('href', '/parents');
   });
 });

@@ -1,294 +1,330 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useCallback, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { deleteParent, listParents, Parent, registerParent } from '../api/parents';
 import { listSchedules } from '../api/schedules';
 import { useAuth } from '../auth/AuthContext';
 import { buildKakaoAuthorizeUrl, parentLinkCallbackRedirectUri } from '../auth/kakao';
+import { ChevronRight, PlusIcon, TakenIcon, UnlinkedIcon } from '../components/Icons';
+import { MissedBand } from '../components/MissedBand';
+import { CardSkeleton, Pillbox, QueryErrorView, Sheet, StateView, useIsDesktop } from '../components/ui';
 
 export function ParentsPage() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const userId = user!.id;
   const queryClient = useQueryClient();
-  const [showForm, setShowForm] = useState(false);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const isDesktop = useIsDesktop();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [deleting, setDeleting] = useState<Parent | null>(null);
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
+  const closeDelete = useCallback(() => setDeleting(null), []);
 
   const parentsQuery = useQuery({
     queryKey: ['parents', userId],
     queryFn: () => listParents(userId),
   });
 
-  const registerMutation = useMutation({
-    mutationFn: () => registerParent(userId, { name, phone: phone || undefined }),
+  const deleteMutation = useMutation({
+    mutationFn: (parentId: number) => deleteParent(parentId),
     onSuccess: () => {
-      setName('');
-      setPhone('');
-      setShowForm(false);
+      setDeleting(null);
       queryClient.invalidateQueries({ queryKey: ['parents', userId] });
+      queryClient.invalidateQueries({ queryKey: ['missedCount', userId] });
     },
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (parentId: number) => deleteParent(parentId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['parents', userId] }),
-  });
-
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    registerMutation.mutate();
-  };
-
-  if (parentsQuery.isLoading) {
-    return <p style={{ color: 'var(--ink-soft)', fontSize: 14.5 }}>불러오는 중...</p>;
-  }
+  const registerForm = (inSheet: boolean) => (
+    <RegisterParentForm
+      userId={userId}
+      inSheet={inSheet}
+      onDone={() => {
+        setSheetOpen(false);
+        queryClient.invalidateQueries({ queryKey: ['parents', userId] });
+      }}
+      onCancel={closeSheet}
+    />
+  );
 
   const parents = parentsQuery.data ?? [];
 
-  if (parents.length === 0) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, paddingTop: 32 }}>
-        <span
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: 22,
-            background: 'var(--plum-soft)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 26,
-          }}
-        >
-          👋
-        </span>
-        <div style={{ textAlign: 'center' }}>
-          <h2 style={{ fontSize: 19 }}>첫 부모님을 등록해주세요</h2>
-          <p style={{ fontSize: 14, color: 'var(--ink-soft)', marginTop: 6, lineHeight: 1.6 }}>
-            이름과 전화번호만 있으면 바로 시작할 수 있어요.
-            <br />
-            카카오 연동은 다음 화면에서 진행합니다.
-          </p>
+  let main;
+  if (parentsQuery.isLoading) {
+    main = (
+      <>
+        <div className="state__text" role="status" style={{ textAlign: 'left' }}>
+          <p className="eyebrow hide-desktop">부모님 목록</p>
+          <p className="text-muted">부모님 목록을 불러오고 있어요</p>
         </div>
-        <RegisterForm
-          name={name}
-          phone={phone}
-          onNameChange={setName}
-          onPhoneChange={setPhone}
-          onSubmit={handleSubmit}
-          pending={registerMutation.isPending}
-        />
-      </div>
+        <div className="card-grid">
+          <CardSkeleton lines={4} />
+          <CardSkeleton lines={4} />
+        </div>
+      </>
+    );
+  } else if (parentsQuery.isError) {
+    main = (
+      <QueryErrorView
+        error={parentsQuery.error}
+        title={
+          <>
+            부모님 목록을
+            <br />
+            불러오지 못했어요
+          </>
+        }
+        onRetry={() => parentsQuery.refetch()}
+        onSwitchAccount={logout}
+      />
+    );
+  } else if (parents.length === 0) {
+    main = (
+      <StateView
+        illustration={<Pillbox mark="pill" />}
+        title={
+          <>
+            첫 번째 부모님을
+            <br />
+            등록해 주세요
+          </>
+        }
+        body={'이름만 있으면 돼요.\n부모님은 앱을 설치하지 않으셔도 돼요.'}
+      >
+        {!isDesktop && (
+          <button type="button" className="btn btn--primary btn--block" onClick={() => setSheetOpen(true)}>
+            <PlusIcon />
+            부모님 등록
+          </button>
+        )}
+      </StateView>
+    );
+  } else {
+    main = (
+      <>
+        <div>
+          <p className="eyebrow hide-desktop">부모님 목록</p>
+          <div className="title-row">
+            <h1 className="page-title">부모님 {parents.length}분</h1>
+            {!isDesktop && (
+              <button type="button" className="btn btn--primary btn--compact" onClick={() => setSheetOpen(true)}>
+                <PlusIcon />
+                부모님 등록
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="card-grid">
+          {parents.map((parent) => (
+            <ParentCard key={parent.id} parent={parent} onDelete={() => setDeleting(parent)} />
+          ))}
+        </div>
+      </>
     );
   }
 
+  const showBand = !parentsQuery.isError && !(parentsQuery.isSuccess && parents.length === 0);
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <h2 style={{ fontSize: 19 }}>부모님 목록</h2>
-
-      {parents.map((parent) => (
-        <ParentCard key={parent.id} parent={parent} onDelete={() => deleteMutation.mutate(parent.id)} />
-      ))}
-
-      {showForm ? (
-        <div
-          style={{
-            background: 'var(--surface)',
-            border: '1px solid var(--line)',
-            borderRadius: 'var(--radius-card)',
-            padding: 17,
-          }}
-        >
-          <RegisterForm
-            name={name}
-            phone={phone}
-            onNameChange={setName}
-            onPhoneChange={setPhone}
-            onSubmit={handleSubmit}
-            pending={registerMutation.isPending}
-          />
-          <button
-            onClick={() => setShowForm(false)}
-            style={{ marginTop: 10, fontSize: 13, color: 'var(--ink-faint)' }}
-          >
-            취소
-          </button>
+    <>
+      <p className="eyebrow show-desktop">부모님 목록</p>
+      <div className="split">
+        <div className="split__main">
+          {showBand && <MissedBand variant="large" />}
+          {main}
         </div>
-      ) : (
-        <button
-          onClick={() => setShowForm(true)}
-          style={{
-            height: 50,
-            borderRadius: 'var(--radius-block)',
-            border: '1px dashed #c9b8c0',
-            color: 'var(--plum)',
-            fontSize: 14.5,
-            fontWeight: 600,
-          }}
-        >
-          ＋ 부모님 추가
-        </button>
+        {isDesktop && !parentsQuery.isError && <aside className="split__aside card">{registerForm(false)}</aside>}
+      </div>
+
+      {!isDesktop && (
+        <Sheet open={sheetOpen} onClose={closeSheet} labelledBy="add-parent-title">
+          {registerForm(true)}
+        </Sheet>
       )}
-    </div>
+
+      <Sheet open={deleting !== null} onClose={closeDelete} labelledBy="delete-parent-title">
+        {deleting && (
+          <DeleteParentConfirm
+            parent={deleting}
+            pending={deleteMutation.isPending}
+            onConfirm={() => deleteMutation.mutate(deleting.id)}
+            onCancel={closeDelete}
+          />
+        )}
+      </Sheet>
+    </>
   );
 }
 
-function RegisterForm({
-  name,
-  phone,
-  onNameChange,
-  onPhoneChange,
-  onSubmit,
-  pending,
+function RegisterParentForm({
+  userId,
+  inSheet,
+  onDone,
+  onCancel,
 }: {
-  name: string;
-  phone: string;
-  onNameChange: (v: string) => void;
-  onPhoneChange: (v: string) => void;
-  onSubmit: (e: FormEvent) => void;
-  pending: boolean;
+  userId: number;
+  inSheet: boolean;
+  onDone: () => void;
+  onCancel: () => void;
 }) {
+  const id = useId();
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [showError, setShowError] = useState(false);
+
+  const mutation = useMutation({
+    mutationFn: () => registerParent(userId, { name: name.trim(), phone: phone.trim() || undefined }),
+    onSuccess: () => {
+      setName('');
+      setPhone('');
+      setShowError(false);
+      onDone();
+    },
+  });
+
+  const nameMissing = name.trim() === '';
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (nameMissing) {
+      setShowError(true);
+      return;
+    }
+    mutation.mutate();
+  };
+
   return (
-    <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%', maxWidth: 340 }}>
-      <Field label="이름">
-        <input placeholder="이름" value={name} onChange={(e) => onNameChange(e.target.value)} required style={inputStyle} />
-      </Field>
-      <Field label="전화번호">
-        <input placeholder="전화번호 (선택)" value={phone} onChange={(e) => onPhoneChange(e.target.value)} style={inputStyle} />
-      </Field>
-      <button
-        type="submit"
-        disabled={pending}
-        style={{
-          height: 50,
-          borderRadius: 'var(--radius-block)',
-          background: 'var(--plum)',
-          color: '#fff',
-          fontSize: 15,
-          fontWeight: 600,
-        }}
-      >
-        등록하기
-      </button>
+    <form className="form" onSubmit={handleSubmit} noValidate>
+      <h2 className="form__title" id={inSheet ? 'add-parent-title' : undefined}>
+        부모님 등록
+      </h2>
+      <div className="field">
+        <label htmlFor={`${id}-name`}>
+          이름<span className="field__hint">필수</span>
+        </label>
+        <input
+          id={`${id}-name`}
+          type="text"
+          placeholder="예: 김영숙"
+          value={name}
+          autoFocus={inSheet}
+          aria-invalid={showError && nameMissing ? true : undefined}
+          aria-describedby={showError && nameMissing ? `${id}-name-error` : undefined}
+          onChange={(e) => setName(e.target.value)}
+        />
+        {showError && nameMissing && (
+          <span className="field__error" id={`${id}-name-error`}>
+            이름을 입력해 주세요
+          </span>
+        )}
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-phone`}>
+          전화번호<span className="field__hint">선택</span>
+        </label>
+        <input
+          id={`${id}-phone`}
+          type="tel"
+          inputMode="tel"
+          placeholder="010-0000-0000"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+        />
+      </div>
+      {mutation.isError && <p className="field__error">등록하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
+      {inSheet ? (
+        <div className="form__actions">
+          <button type="button" className="btn btn--ghost" onClick={onCancel}>
+            취소
+          </button>
+          <button type="submit" className="btn btn--primary" disabled={mutation.isPending}>
+            등록하기
+          </button>
+        </div>
+      ) : (
+        <>
+          <button type="submit" className="btn btn--primary btn--block" disabled={mutation.isPending}>
+            등록하기
+          </button>
+          <p className="form__note">부모님은 앱을 설치하지 않으셔도 돼요.</p>
+        </>
+      )}
     </form>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function useScheduleCount(parentId: number) {
+  const query = useQuery({
+    queryKey: ['schedules', parentId],
+    queryFn: () => listSchedules(parentId),
+  });
+  return query.data?.length ?? null;
+}
+
+function DeleteParentConfirm({
+  parent,
+  pending,
+  onConfirm,
+  onCancel,
+}: {
+  parent: Parent;
+  pending: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const scheduleCount = useScheduleCount(parent.id);
   return (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--ink-soft)' }}>
-      {label}
-      {children}
-    </label>
+    <>
+      <h2 id="delete-parent-title">{parent.name} 님을 삭제할까요?</h2>
+      <p>
+        {scheduleCount !== null && scheduleCount > 0 ? `복약 스케줄 ${scheduleCount}개와 복용 이력이 ` : '등록한 정보가 '}
+        <strong>모두 지워지고, 되돌릴 수 없어요.</strong> 부모님께 알림도 더 이상 가지 않아요.
+      </p>
+      <div className="sheet__actions">
+        <button type="button" className="btn btn--danger" onClick={onConfirm} disabled={pending}>
+          삭제하기
+        </button>
+        <button type="button" className="btn btn--secondary" onClick={onCancel} autoFocus>
+          그대로 두기
+        </button>
+      </div>
+    </>
   );
 }
 
-const inputStyle: React.CSSProperties = {
-  height: 48,
-  borderRadius: 13,
-  background: 'var(--paper)',
-  border: '1px solid var(--line-outer)',
-  padding: '0 14px',
-  fontSize: 15,
-  fontWeight: 400,
-};
-
 function ParentCard({ parent, onDelete }: { parent: Parent; onDelete: () => void }) {
-  const schedulesQuery = useQuery({
-    queryKey: ['schedules', parent.id],
-    queryFn: () => listSchedules(parent.id),
-  });
-  const scheduleCount = schedulesQuery.data?.length ?? null;
+  const scheduleCount = useScheduleCount(parent.id);
 
   return (
-    <div
-      style={{
-        background: 'var(--surface)',
-        border: '1px solid var(--line)',
-        borderRadius: 'var(--radius-card)',
-        overflow: 'hidden',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px' }}>
-        <span
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 'var(--radius-avatar)',
-            background: 'var(--plum-soft)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 17,
-            fontWeight: 600,
-            color: 'var(--plum)',
-            flexShrink: 0,
-          }}
-        >
-          {parent.name.slice(0, 1)}
-        </span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 17, fontWeight: 600 }}>{parent.name}</span>
-            <span
-              style={{
-                fontSize: 11.5,
-                fontWeight: 600,
-                padding: '2px 8px',
-                borderRadius: 'var(--radius-pill)',
-                background: parent.kakaoLinked ? 'var(--good-bg)' : 'var(--pending-bg)',
-                color: parent.kakaoLinked ? 'var(--good-text)' : 'var(--pending-text)',
-              }}
-            >
-              {parent.kakaoLinked ? '연동됨' : '미연동'}
-            </span>
+    <article className="card p-card" aria-label={parent.name}>
+      <div className="p-card__body">
+        <div className="p-card__head">
+          <div>
+            <h2 className="p-card__name">{parent.name}</h2>
+            <p className="text-muted tabular">{parent.phone || '전화번호 없음'}</p>
           </div>
-          {parent.phone && <span style={{ fontSize: 13, color: 'var(--ink-faint)' }}>{parent.phone}</span>}
+          <button type="button" className="p-card__del" onClick={onDelete} aria-label={`${parent.name} 삭제`}>
+            삭제
+          </button>
         </div>
-        <button onClick={onDelete} style={{ fontSize: 12.5, color: 'var(--ink-faint)', flexShrink: 0 }}>
-          삭제
-        </button>
-      </div>
-
-      {!parent.kakaoLinked && (
-        <div style={{ margin: '0 16px 14px', background: 'var(--paper)', borderRadius: 'var(--radius-block)', padding: 12 }}>
-          <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 8 }}>
-            카카오 계정을 연동해야 리마인더를 보낼 수 있어요.
-          </p>
+        <p className="p-card__status" data-linked={parent.kakaoLinked}>
+          {parent.kakaoLinked ? <TakenIcon size={20} /> : <UnlinkedIcon size={20} />}
+          {parent.kakaoLinked ? '카카오 연동됨' : '카카오 미연동'}
+        </p>
+        {!parent.kakaoLinked && (
           <button
+            type="button"
+            className="btn btn--primary p-card__link"
             onClick={() =>
               (window.location.href = buildKakaoAuthorizeUrl(parentLinkCallbackRedirectUri(), String(parent.id)))
             }
-            style={{
-              width: '100%',
-              height: 44,
-              borderRadius: 'var(--radius-pill)',
-              background: 'var(--kakao-bg)',
-              color: 'var(--kakao-text)',
-              fontSize: 14.5,
-              fontWeight: 600,
-            }}
           >
             카카오 계정 연동하기
           </button>
-        </div>
-      )}
-
-      <Link
-        to={`/parents/${parent.id}/schedules`}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderTop: '1px solid var(--line)',
-          padding: '10px 16px',
-          fontSize: 13,
-          color: 'var(--ink-soft)',
-        }}
-      >
-        <span>{scheduleCount === null ? '스케줄 확인 중...' : `스케줄 ${scheduleCount}개`}</span>
-        <span>›</span>
+        )}
+      </div>
+      <Link to={`/parents/${parent.id}/schedules`} className="card-foot">
+        <span>{scheduleCount === null ? '복약 스케줄 확인 중' : `복약 스케줄 ${scheduleCount}개`}</span>
+        <ChevronRight size={18} />
       </Link>
-    </div>
+    </article>
   );
 }

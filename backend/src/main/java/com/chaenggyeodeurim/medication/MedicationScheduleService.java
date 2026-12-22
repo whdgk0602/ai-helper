@@ -44,6 +44,14 @@ public class MedicationScheduleService {
     }
 
     @Transactional
+    public ScheduleDetailResponse getSchedule(Long scheduleId, Long authenticatedUserId) {
+        MedicationSchedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new NoSuchElementException("Schedule not found: " + scheduleId));
+        OwnershipGuard.requireOwner(schedule.getParent().getUser().getId(), authenticatedUserId);
+        return ScheduleDetailResponse.from(schedule);
+    }
+
+    @Transactional
     public void setActive(Long scheduleId, boolean active, Long authenticatedUserId) {
         MedicationSchedule schedule = scheduleRepository.findById(scheduleId)
                 .orElseThrow(() -> new NoSuchElementException("Schedule not found: " + scheduleId));

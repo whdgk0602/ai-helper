@@ -1,55 +1,107 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { renderRoute } from '../test/renderWithProviders';
 import { LogsPage } from './LogsPage';
 
+function dayKey(offset: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+const at = (offset: number, time: string) => `${dayKey(offset)}T${time}:00`;
+
+const ALL = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+const schedule = {
+  id: 20, medName: '혈압약', reminderTime: '08:00', daysOfWeek: ALL, active: true, parentId: 10, parentName: '김영숙',
+};
+const recentLogs = [
+  { id: 1, scheduledAt: at(0, '08:00'), respondedAt: null, status: 'PENDING', sendFailureReason: null },
+  { id: 2, scheduledAt: at(-1, '08:00'), respondedAt: null, status: 'MISSED', sendFailureReason: null },
+  { id: 3, scheduledAt: at(-2, '08:00'), respondedAt: null, status: 'PENDING', sendFailureReason: '카카오 연결이 끊겨 보내지 못했어요' },
+  { id: 4, scheduledAt: at(-3, '08:00'), respondedAt: at(-3, '08:12'), status: 'COMPLETED', sendFailureReason: null },
+];
+let logs: unknown[] = recentLogs;
+
 const server = setupServer(
-  http.get('/api/schedules/20/logs', () =>
-    HttpResponse.json([
-      { id: 1, scheduledAt: '2026-09-02T08:00:00', respondedAt: '2026-09-02T08:05:00', status: 'COMPLETED', sendFailureReason: null },
-      { id: 2, scheduledAt: '2026-09-01T08:00:00', respondedAt: null, status: 'MISSED', sendFailureReason: null },
-      { id: 3, scheduledAt: '2026-08-31T08:00:00', respondedAt: null, status: 'PENDING', sendFailureReason: '카카오 계정 미연동' },
-      { id: 4, scheduledAt: '2026-08-30T08:00:00', respondedAt: null, status: 'PENDING', sendFailureReason: null },
-    ])
-  ),
-  http.get('/api/schedules/99/logs', () => HttpResponse.json([]))
+  http.get('/api/schedules/20', () => HttpResponse.json(schedule)),
+  http.get('/api/schedules/20/logs', () => HttpResponse.json(logs)),
+  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: 1, latestScheduleId: 20 }))
 );
 
 beforeAll(() => server.listen());
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  logs = recentLogs;
+});
 afterAll(() => server.close());
 
-function renderPage(scheduleId: number) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[`/schedules/${scheduleId}/logs`]}>
-        <Routes>
-          <Route path="/schedules/:scheduleId/logs" element={<LogsPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>
-  );
-}
+const renderPage = () => renderRoute(<LogsPage />, { path: '/schedules/:scheduleId/logs', url: '/schedules/20/logs' });
 
 describe('LogsPage', () => {
-  it('shows each log with its status label', async () => {
-    renderPage(20);
-    await waitFor(() => expect(screen.getByText(/복용 완료/)).toBeInTheDocument());
-    // "미응답" also appears in the "최근 7일" summary line, so more than one match is expected here.
-    expect(screen.getAllByText(/미응답/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/대기중/)).toBeInTheDocument();
-    // A PENDING log with a send-failure reason is shown as its own "발송 실패" state,
-    // distinct from a plain "대기중" (still-waiting) log — see design spec section 2.
-    expect(screen.getByText(/발송 실패/)).toBeInTheDocument();
-    expect(screen.getByText(/카카오 계정 미연동/)).toBeInTheDocument();
+  beforeEach(() => localStorage.clear());
+
+  it('shows the schedule title, breadcrumb and every status with icon text', async () => {
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: '혈압약 복용 이력' })).toBeInTheDocument();
+    expect(screen.getByText('매일 08:00')).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: '현재 위치' });
+    expect(within(nav).getByRole('link', { name: '김영숙' })).toHaveAttribute('href', '/parents/10/schedules');
+
+    const timeline = screen.getByRole('list', { name: /복용 기록/ });
+    expect(within(timeline).getByText('대기중')).toBeInTheDocument();
+    expect(within(timeline).getByText('답을 기다리고 있어요')).toBeInTheDocument();
+    expect(within(timeline).getByText('미응답')).toBeInTheDocument();
+    expect(within(timeline).getByText('1시간 동안 답이 없었어요')).toBeInTheDocument();
+    expect(within(timeline).getByText('발송 실패')).toBeInTheDocument();
+    expect(within(timeline).getByText('카카오 연결이 끊겨 보내지 못했어요')).toBeInTheDocument();
+    expect(within(timeline).getByText('복용 완료')).toBeInTheDocument();
+    expect(within(timeline).getByText('08:12')).toBeInTheDocument();
+    expect(within(timeline).getByText(/^오늘 · /)).toBeInTheDocument();
+    expect(within(timeline).getByText(/^어제 · /)).toBeInTheDocument();
   });
 
-  it('shows an empty-state message when there are no logs', async () => {
-    renderPage(99);
-    await waitFor(() => expect(screen.getByText('기록이 없습니다.')).toBeInTheDocument());
+  it('summarizes the last 7 days without counting pending', async () => {
+    renderPage();
+    const week = await screen.findByRole('region', { name: '최근 7일' });
+
+    const value = (label: string) => within(week).getByText(label).closest('div')!.querySelector('dd')!.textContent;
+    expect(value('미응답')).toBe('1건');
+    expect(value('실패')).toBe('1건');
+    expect(value('완료')).toBe('1건');
+    expect(within(week).getByRole('img').getAttribute('aria-label')).toMatch(/알림 없음.*대기중$/);
+  });
+
+  it('pages older records with "이전 기록 더 보기"', async () => {
+    logs = Array.from({ length: 9 }, (_, i) => ({
+      id: 100 + i, scheduledAt: at(-i, '08:00'), respondedAt: at(-i, '08:05'), status: 'COMPLETED', sendFailureReason: null,
+    }));
+    const user = userEvent.setup();
+    renderPage();
+
+    const timeline = await screen.findByRole('list', { name: /복용 기록/ });
+    expect(within(timeline).getAllByRole('listitem')).toHaveLength(7);
+
+    await user.click(screen.getByRole('button', { name: '이전 기록 더 보기' }));
+
+    expect(within(timeline).getAllByRole('listitem')).toHaveLength(9);
+    expect(screen.queryByRole('button', { name: '이전 기록 더 보기' })).not.toBeInTheDocument();
+  });
+
+  it('shows the empty state with the next reminder time', async () => {
+    logs = [];
+    renderPage();
+    expect(await screen.findByText('아직 기록이 없어요')).toBeInTheDocument();
+    expect(screen.getByText(/첫 알림은 (오늘|내일) 08:00에 보내요/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '스케줄 보기' })).toHaveAttribute('href', '/parents/10/schedules');
+  });
+
+  it('reassures the user when the history fails to load', async () => {
+    server.use(http.get('/api/schedules/20/logs', () => new HttpResponse(null, { status: 500 })));
+    renderPage();
+    expect(await screen.findByText(/약을 안 드셨다는 뜻은 아니에요/)).toBeInTheDocument();
   });
 });

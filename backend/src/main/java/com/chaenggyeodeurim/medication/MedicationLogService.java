@@ -63,8 +63,19 @@ public class MedicationLogService {
         return created;
     }
 
-    public long countMissedLogs(Long userId) {
-        return logRepository.countByStatusAndSchedule_Parent_User_Id(MedicationLogStatus.MISSED, userId);
+    /** 미응답 집계 기간: 오늘을 포함한 최근 7개 날짜 (이력 화면의 "최근 7일"과 같은 기준). */
+    static final int MISSED_SUMMARY_DAYS = 7;
+
+    public MissedLogsCountResponse missedSummary(Long userId, LocalDateTime now) {
+        LocalDateTime since = now.toLocalDate().minusDays(MISSED_SUMMARY_DAYS - 1L).atStartOfDay();
+        long count = logRepository.countByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
+                MedicationLogStatus.MISSED, userId, since);
+        Long latestScheduleId = logRepository
+                .findFirstByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqualOrderByScheduledAtDesc(
+                        MedicationLogStatus.MISSED, userId, since)
+                .map(log -> log.getSchedule().getId())
+                .orElse(null);
+        return new MissedLogsCountResponse(count, latestScheduleId);
     }
 
     public int markMissedLogs(LocalDateTime now, Duration timeout) {

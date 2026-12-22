@@ -36,7 +36,11 @@ describe('ParentKakaoCallbackPage', () => {
   it('shows an error when code or state is missing', () => {
     renderCallback('/parents/kakao-callback?code=auth-code');
 
-    expect(screen.getByText('카카오 연동에 필요한 정보가 없습니다.')).toBeInTheDocument();
+    expect(screen.getByText('연동하지 못했어요')).toBeInTheDocument();
+    expect(screen.getByText(/카카오 연동에 필요한 정보가 없습니다\./)).toBeInTheDocument();
+    // state(부모님 id)가 없으면 다시 연동할 대상을 알 수 없으므로 목록으로만 보냅니다
+    expect(screen.queryByRole('button', { name: '다시 연동하기' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '부모님 목록으로' })).toHaveAttribute('href', '/parents');
   });
 
   it('shows an error when the link request fails', async () => {
@@ -44,8 +48,8 @@ describe('ParentKakaoCallbackPage', () => {
 
     renderCallback('/parents/kakao-callback?code=bad-code&state=10');
 
-    await waitFor(() =>
-      expect(screen.getByText('카카오 계정 연동에 실패했습니다. 다시 시도해주세요.')).toBeInTheDocument()
-    );
+    await waitFor(() => expect(screen.getByText('연동하지 못했어요')).toBeInTheDocument());
+    expect(screen.getByText(/등록한 부모님 정보는 그대로 있어요/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 연동하기' })).toBeInTheDocument();
   });
 });

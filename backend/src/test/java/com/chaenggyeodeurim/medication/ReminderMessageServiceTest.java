@@ -134,7 +134,7 @@ class ReminderMessageServiceTest {
 
     @Test
     void sendReminder_retriesOnceThenMarksFailed() throws NoSuchFieldException, IllegalAccessException {
-        MedicationLog log = logWithLinkedParent(LocalDateTime.of(2026, 10, 24, 9, 0));
+        MedicationLog log = logWithLinkedParent(LocalDateTime.now().plusYears(1));
         doThrow(new KakaoApiException("일시적 오류"))
                 .when(kakaoMessageClient).sendReminder(anyString(), anyString(), anyString());
 

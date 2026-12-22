@@ -9,14 +9,21 @@ import { ParentKakaoCallbackPage } from './pages/ParentKakaoCallbackPage';
 import { ParentsPage } from './pages/ParentsPage';
 import { SchedulesPage } from './pages/SchedulesPage';
 import { LogsPage } from './pages/LogsPage';
+import { ServerStatusGate } from './components/ServerStatusGate';
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    // 연결 끊김·403처럼 다시 해도 같은 결과인 실패를 반복하지 않도록 재시도는 한 번만 합니다.
+    queries: { retry: 1, refetchOnWindowFocus: false },
+  },
+});
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>
+          <ServerStatusGate>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
@@ -30,6 +37,7 @@ function App() {
               </Route>
             </Route>
           </Routes>
+          </ServerStatusGate>
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>

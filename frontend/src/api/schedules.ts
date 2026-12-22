@@ -26,6 +26,23 @@ export const DAY_LABELS: Record<string, string> = {
   SUNDAY: '일',
 };
 
+export interface ScheduleDetail extends Schedule {
+  parentId: number;
+  parentName: string;
+}
+
+/** "매일" 또는 "월·수·금"처럼 표시합니다. */
+export function formatDays(daysOfWeek: string[]): string {
+  if (daysOfWeek.length === DAYS_OF_WEEK.length) return '매일';
+  return DAYS_OF_WEEK.filter((d) => daysOfWeek.includes(d))
+    .map((d) => DAY_LABELS[d])
+    .join('·');
+}
+
+export function getSchedule(scheduleId: number): Promise<ScheduleDetail> {
+  return apiRequest<ScheduleDetail>(`/schedules/${scheduleId}`);
+}
+
 export function listSchedules(parentId: number): Promise<Schedule[]> {
   return apiRequest<Schedule[]>(`/parents/${parentId}/schedules`);
 }

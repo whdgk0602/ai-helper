@@ -186,11 +186,35 @@ class MedicationLogServiceTest {
     }
 
     @Test
-    void countMissedLogs_delegatesToRepository() {
-        when(logRepository.countByStatusAndSchedule_Parent_User_Id(MedicationLogStatus.MISSED, 1L)).thenReturn(3L);
+    void missedSummary_countsLastSevenCalendarDaysAndPointsAtLatestMissedSchedule() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 22, 9, 30);
+        LocalDateTime since = LocalDateTime.of(2026, 12, 16, 0, 0);
+        MedicationSchedule latestSchedule = mock(MedicationSchedule.class);
+        when(latestSchedule.getId()).thenReturn(42L);
+        MedicationLog latest = new MedicationLog(latestSchedule, LocalDateTime.of(2026, 12, 21, 8, 0));
+        when(logRepository.countByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
+                MedicationLogStatus.MISSED, 1L, since)).thenReturn(3L);
+        when(logRepository.findFirstByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqualOrderByScheduledAtDesc(
+                MedicationLogStatus.MISSED, 1L, since)).thenReturn(Optional.of(latest));
 
-        long count = logService.countMissedLogs(1L);
+        MissedLogsCountResponse summary = logService.missedSummary(1L, now);
 
-        assertThat(count).isEqualTo(3L);
+        assertThat(summary.count()).isEqualTo(3L);
+        assertThat(summary.latestScheduleId()).isEqualTo(42L);
+    }
+
+    @Test
+    void missedSummary_withNoMissedLogs_hasNoLatestSchedule() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 22, 9, 30);
+        LocalDateTime since = LocalDateTime.of(2026, 12, 16, 0, 0);
+        when(logRepository.countByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
+                MedicationLogStatus.MISSED, 1L, since)).thenReturn(0L);
+        when(logRepository.findFirstByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqualOrderByScheduledAtDesc(
+                MedicationLogStatus.MISSED, 1L, since)).thenReturn(Optional.empty());
+
+        MissedLogsCountResponse summary = logService.missedSummary(1L, now);
+
+        assertThat(summary.count()).isZero();
+        assertThat(summary.latestScheduleId()).isNull();
     }
 }
