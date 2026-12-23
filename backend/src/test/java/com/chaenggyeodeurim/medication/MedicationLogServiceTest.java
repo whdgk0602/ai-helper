@@ -161,16 +161,14 @@ class MedicationLogServiceTest {
     }
 
     @Test
-    void markMissedLogs_marksOverduePendingLogsAndReturnsCount() {
+    void markMissedLogs_marksOverduePendingLogsAndReturnsThem() {
         LocalDateTime now = LocalDateTime.of(2026, 8, 24, 12, 0);
         Duration timeout = Duration.ofHours(1);
         MedicationLog overdue = new MedicationLog(schedule(), LocalDateTime.of(2026, 8, 24, 8, 0));
         when(logRepository.findByStatusAndScheduledAtBefore(MedicationLogStatus.PENDING, now.minus(timeout)))
                 .thenReturn(List.of(overdue));
 
-        int missedCount = logService.markMissedLogs(now, timeout);
-
-        assertThat(missedCount).isEqualTo(1);
+        assertThat(logService.markMissedLogs(now, timeout)).containsExactly(overdue);
         assertThat(overdue.getStatus()).isEqualTo(MedicationLogStatus.MISSED);
         verify(logRepository).saveAll(List.of(overdue));
     }
@@ -255,7 +253,7 @@ class MedicationLogServiceTest {
         when(logRepository.findByStatusAndScheduledAtBefore(MedicationLogStatus.PENDING, now.minusHours(1)))
                 .thenReturn(List.of(sentLate));
 
-        assertThat(logService.markMissedLogs(now, Duration.ofHours(1))).isZero();
+        assertThat(logService.markMissedLogs(now, Duration.ofHours(1))).isEmpty();
         assertThat(sentLate.getStatus()).isEqualTo(MedicationLogStatus.PENDING);
     }
 

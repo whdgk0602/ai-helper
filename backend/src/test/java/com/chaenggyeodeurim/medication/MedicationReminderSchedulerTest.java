@@ -30,6 +30,9 @@ class MedicationReminderSchedulerTest {
     @Mock
     private ReminderMessageService reminderMessageService;
 
+    @Mock
+    private MissedAlertService missedAlertService;
+
     @InjectMocks
     private MedicationReminderScheduler scheduler;
 
@@ -92,5 +95,46 @@ class MedicationReminderSchedulerTest {
 
     private MedicationLog logFor(Parent parent, String medName, LocalDateTime at) {
         return new MedicationLog(new MedicationSchedule(parent, medName, at.toLocalTime(), Set.of(DayOfWeek.MONDAY)), at);
+    }
+
+    @Test
+    void tick_alertsTheChildOnlyForDeliveredAndOngoingMeds() {
+        Parent mother = org.mockito.Mockito.mock(Parent.class);
+        LocalDateTime eight = LocalDateTime.of(2026, 8, 24, 8, 0);
+        MedicationLog first = missed(logFor(mother, "혈압약", eight), true);
+        MedicationLog second = missed(logFor(mother, "당뇨약", eight), true);
+        MedicationLog neverSent = missed(logFor(mother, "영양제", eight), false);
+        MedicationLog ended = missed(logFor(mother, "소염제", eight), true);
+        ended.getSchedule().end(eight.plusMinutes(10));
+        when(logService.markMissedLogs(any(LocalDateTime.class), any(Duration.class)))
+                .thenReturn(List.of(first, second, neverSent, ended));
+
+        scheduler.tick();
+
+        verify(missedAlertService).alert(List.of(first, second));
+        org.mockito.Mockito.verifyNoMoreInteractions(missedAlertService);
+    }
+
+    @Test
+    void tick_failingAlertDoesNotStopParentReminders() {
+        Parent mother = org.mockito.Mockito.mock(Parent.class);
+        LocalDateTime eight = LocalDateTime.of(2026, 8, 24, 8, 0);
+        MedicationLog missed = missed(logFor(mother, "혈압약", eight), true);
+        MedicationLog pending = logFor(mother, "당뇨약", eight.plusHours(1));
+        when(logService.markMissedLogs(any(LocalDateTime.class), any(Duration.class))).thenReturn(List.of(missed));
+        when(logService.findPendingUnnotified()).thenReturn(List.of(pending));
+        doThrow(new RuntimeException("boom")).when(missedAlertService).alert(List.of(missed));
+
+        scheduler.tick();
+
+        verify(reminderMessageService).sendReminder(List.of(pending));
+    }
+
+    private MedicationLog missed(MedicationLog log, boolean delivered) {
+        if (delivered) {
+            log.markNotificationSent(log.getScheduledAt());
+        }
+        log.markMissed();
+        return log;
     }
 }

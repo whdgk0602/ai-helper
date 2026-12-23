@@ -50,7 +50,8 @@ public class KakaoOAuthClient {
             if (response == null) {
                 throw new KakaoApiException("카카오 토큰 응답이 비어있습니다");
             }
-            return new KakaoTokenResponse(response.accessToken(), response.refreshToken(), response.expiresIn());
+            return new KakaoTokenResponse(response.accessToken(), response.refreshToken(), response.expiresIn(),
+                    response.scope());
         } catch (RestClientException e) {
             throw new KakaoApiException("카카오 토큰 발급 실패", e);
         }
@@ -79,7 +80,8 @@ public class KakaoOAuthClient {
     private record KakaoTokenApiResponse(
             @JsonProperty("access_token") String accessToken,
             @JsonProperty("refresh_token") String refreshToken,
-            @JsonProperty("expires_in") long expiresIn) {
+            @JsonProperty("expires_in") long expiresIn,
+            String scope) {
     }
 
     private record KakaoProfileApiResponse(Long id, @JsonProperty("kakao_account") KakaoAccountApi kakaoAccount) {

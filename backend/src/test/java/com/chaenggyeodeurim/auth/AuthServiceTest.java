@@ -38,5 +38,6 @@ class AuthServiceTest {
         User result = authService.loginWithKakao("auth-code", "http://localhost:3000/cb");
 
         assertThat(result).isSameAs(user);
+        org.mockito.Mockito.verify(userService).renewAlertTokens(user, token);
     }
 }

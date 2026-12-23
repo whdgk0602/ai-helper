@@ -52,4 +52,21 @@ class UserServiceTest {
         assertThatThrownBy(() -> userService.getUser(1L))
                 .isInstanceOf(NoSuchElementException.class);
     }
+
+    @Test
+    void renewAlertTokens_onlyWhenAlertsAreOnAndTheTokenCanSend() {
+        com.chaenggyeodeurim.kakao.KakaoTokenResponse token =
+                new com.chaenggyeodeurim.kakao.KakaoTokenResponse("acc-2", "ref-2", 3600, "profile_nickname talk_message");
+        User user = new User("kakao-1", "자녀A", null);
+
+        userService.renewAlertTokens(user, token);
+        assertThat(user.isMissedAlertEnabled()).isFalse();
+
+        user.enableMissedAlert("acc-1", "ref-1", java.time.LocalDateTime.now());
+        userService.renewAlertTokens(user, new com.chaenggyeodeurim.kakao.KakaoTokenResponse("no", "no", 3600, "profile_nickname"));
+        assertThat(user.getAlertTokens().accessToken()).isEqualTo("acc-1");
+
+        userService.renewAlertTokens(user, token);
+        assertThat(user.getAlertTokens().accessToken()).isEqualTo("acc-2");
+    }
 }

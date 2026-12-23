@@ -4,7 +4,7 @@ import com.chaenggyeodeurim.kakao.KakaoApiException;
 import com.chaenggyeodeurim.kakao.KakaoMessageClient;
 import com.chaenggyeodeurim.kakao.KakaoOAuthClient;
 import com.chaenggyeodeurim.kakao.KakaoProperties;
-import com.chaenggyeodeurim.kakao.KakaoTokenResponse;
+import com.chaenggyeodeurim.kakao.KakaoTokens;
 import com.chaenggyeodeurim.parent.Parent;
 import com.chaenggyeodeurim.parent.ParentRepository;
 import org.springframework.stereotype.Service;
@@ -16,8 +16,6 @@ import java.util.List;
 public class ReminderMessageService {
 
     static final String NOT_LINKED_REASON = "카카오가 연동되지 않아 보내지 못했어요";
-
-    private static final long TOKEN_EXPIRY_MARGIN_SECONDS = 60;
 
     private final KakaoOAuthClient kakaoOAuthClient;
     private final KakaoMessageClient kakaoMessageClient;
@@ -87,20 +85,13 @@ public class ReminderMessageService {
     }
 
     private String ensureValidAccessToken(Parent parent, LocalDateTime now) {
-        // Refresh a little early: a token that expires seconds from now would die mid-call.
-        if (parent.getKakaoTokenExpiresAt() != null
-                && now.plusSeconds(TOKEN_EXPIRY_MARGIN_SECONDS).isBefore(parent.getKakaoTokenExpiresAt())) {
-            return parent.getKakaoAccessToken();
+        KakaoTokens stored = new KakaoTokens(
+                parent.getKakaoAccessToken(), parent.getKakaoRefreshToken(), parent.getKakaoTokenExpiresAt());
+        KakaoTokens usable = stored.refreshIfExpiring(kakaoOAuthClient, now);
+        if (usable != stored) {
+            parent.updateKakaoTokens(usable.accessToken(), usable.refreshToken(), usable.expiresAt());
+            parentRepository.save(parent);
         }
-        KakaoTokenResponse refreshed = kakaoOAuthClient.refreshToken(parent.getKakaoRefreshToken());
-        LocalDateTime newExpiresAt = now.plusSeconds(refreshed.expiresInSeconds());
-        // Kakao omits refresh_token unless the existing one is close to expiring; keep the
-        // stored one in that case instead of overwriting it with null.
-        String refreshTokenToStore = refreshed.refreshToken() != null
-                ? refreshed.refreshToken()
-                : parent.getKakaoRefreshToken();
-        parent.updateKakaoTokens(refreshed.accessToken(), refreshTokenToStore, newExpiresAt);
-        parentRepository.save(parent);
-        return refreshed.accessToken();
+        return usable.accessToken();
     }
 }

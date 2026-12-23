@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthContext';
 import { buildKakaoAuthorizeUrl, parentLinkCallbackRedirectUri } from '../auth/kakao';
 import { ChevronRight, PlusIcon, TakenIcon, UnlinkedIcon } from '../components/Icons';
 import { EmptyPicture, ParentIcon } from '../components/Illustrations';
+import { MissedAlertSetting } from '../components/MissedAlertSetting';
 import { MissedBand } from '../components/MissedBand';
 import { ListSkeleton, QueryErrorView, Sheet, StateView, useIsDesktop } from '../components/ui';
 
@@ -111,6 +112,7 @@ export function ParentsPage() {
         <div className="split__main">
           {showBand && <MissedBand variant="large" />}
           {main}
+          {parents.length > 0 && <MissedAlertSetting />}
         </div>
         {showForm && <aside className="split__aside section">{registerForm(false)}</aside>}
       </div>

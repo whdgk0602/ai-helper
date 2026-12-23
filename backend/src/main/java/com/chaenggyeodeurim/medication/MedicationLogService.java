@@ -118,7 +118,8 @@ public class MedicationLogService {
                 unanswered.size(), latestScheduleId, todayLogs.size() + notYetLogged, completed, failed);
     }
 
-    public int markMissedLogs(LocalDateTime now, Duration timeout) {
+    /** 새로 마감한 기록을 돌려준다. 보내지 못한 채 마감된 기록도 들어 있다. */
+    public List<MedicationLog> markMissedLogs(LocalDateTime now, Duration timeout) {
         LocalDateTime cutoff = now.minus(timeout);
         // 서버가 늦게 깨어나 늦게 보낸 알림도 답할 시간을 온전히 준다
         List<MedicationLog> overdue = logRepository
@@ -127,6 +128,6 @@ public class MedicationLogService {
                 .toList();
         overdue.forEach(MedicationLog::markMissed);
         logRepository.saveAll(overdue);
-        return overdue.size();
+        return overdue;
     }
 }

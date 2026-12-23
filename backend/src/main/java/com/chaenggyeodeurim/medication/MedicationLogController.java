@@ -22,9 +22,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 import java.util.NoSuchElementException;
 
 @RestController
@@ -75,9 +73,8 @@ public class MedicationLogController {
     }
 
     private static String render(String page, ConfirmationView view) {
-        String pattern = view.scheduledAt().getMinute() == 0 ? "M월 d일 a h시" : "M월 d일 a h시 m분";
         return page
-                .replace("{{time}}", view.scheduledAt().format(DateTimeFormatter.ofPattern(pattern, Locale.KOREAN)))
+                .replace("{{time}}", ReminderText.formatTime(view.scheduledAt()))
                 .replace("{{meds}}", HtmlUtils.htmlEscape(String.join(", ", view.medNames())));
     }
 

@@ -12,6 +12,8 @@ import java.util.Optional;
 public interface MedicationLogRepository extends JpaRepository<MedicationLog, Long> {
     List<MedicationLog> findByScheduleId(Long scheduleId);
 
+    /** 미응답이 된 기록은 트랜잭션 밖에서 자녀 알림에 쓰이므로 함께 읽어 둔다. */
+    @EntityGraph(attributePaths = {"schedule", "schedule.parent", "schedule.parent.user"})
     List<MedicationLog> findByStatusAndScheduledAtBefore(MedicationLogStatus status, LocalDateTime cutoff);
 
     Optional<MedicationLog> findByScheduleIdAndScheduledAt(Long scheduleId, LocalDateTime scheduledAt);

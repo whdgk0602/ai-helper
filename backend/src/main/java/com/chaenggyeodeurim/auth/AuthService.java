@@ -21,6 +21,8 @@ public class AuthService {
     public User loginWithKakao(String code, String redirectUri) {
         KakaoTokenResponse token = kakaoOAuthClient.exchangeToken(code, redirectUri);
         KakaoProfileResponse profile = kakaoOAuthClient.getProfile(token.accessToken());
-        return userService.registerOrGetUser(profile.kakaoId(), profile.nickname(), profile.email());
+        User user = userService.registerOrGetUser(profile.kakaoId(), profile.nickname(), profile.email());
+        userService.renewAlertTokens(user, token);
+        return user;
     }
 }

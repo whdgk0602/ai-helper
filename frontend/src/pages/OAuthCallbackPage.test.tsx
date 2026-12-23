@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AuthProvider } from '../auth/AuthContext';
 import { OAuthCallbackPage } from './OAuthCallbackPage';
 
@@ -50,5 +50,40 @@ describe('OAuthCallbackPage', () => {
     await waitFor(() =>
       expect(screen.getByText('카카오 로그인에 실패했습니다. 다시 시도해주세요.')).toBeInTheDocument()
     );
+  });
+
+  describe('when turning on missed alerts (state=alerts)', () => {
+    beforeEach(() =>
+      localStorage.setItem(
+        'chaenggyeodeurim.currentUser',
+        JSON.stringify({ id: 1, kakaoId: 'kakao-1', name: '김보호', email: null, token: 't' })
+      )
+    );
+    afterEach(() => localStorage.clear());
+
+    it('links the account and returns to /parents', async () => {
+      let body: unknown;
+      server.use(
+        http.post('/api/users/1/missed-alert', async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json({ enabled: true, failed: false });
+        })
+      );
+      renderCallback('/oauth/callback?code=c1&state=alerts');
+      expect(await screen.findByText('부모님 목록')).toBeInTheDocument();
+      expect(body).toMatchObject({ code: 'c1' });
+    });
+
+    it('explains what is needed when consent was refused or rejected', async () => {
+      server.use(http.post('/api/users/1/missed-alert', () => new HttpResponse(null, { status: 403 })));
+      renderCallback('/oauth/callback?code=c1&state=alerts');
+      expect(await screen.findByText('알림을 켜지 못했어요')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '부모님 목록으로' })).toHaveAttribute('href', '/parents');
+    });
+
+    it('does not log in when consent is cancelled', async () => {
+      renderCallback('/oauth/callback?error=access_denied&state=alerts');
+      expect(await screen.findByText('알림을 켜지 못했어요')).toBeInTheDocument();
+    });
   });
 });

@@ -189,4 +189,41 @@ describe('ParentsPage', () => {
     expect(await screen.findByText(/인터넷 연결이/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
   });
+
+  describe('missed alert', () => {
+    const answer = (body: object) =>
+      server.use(http.get('/api/users/1/missed-alert', () => HttpResponse.json(body)));
+
+    it('offers to turn alerts on through Kakao consent', async () => {
+      answer({ enabled: false, failed: false });
+      renderPage();
+      const href = (await screen.findByRole('link', { name: '알림 받기' })).getAttribute('href')!;
+      const params = new URL(href).searchParams;
+      expect(params.get('scope')).toBe('talk_message');
+      expect(params.get('state')).toBe('alerts');
+      expect(params.get('redirect_uri')).toMatch(/\/oauth\/callback$/);
+    });
+
+    it('turns alerts off', async () => {
+      let enabled = true;
+      server.use(
+        http.get('/api/users/1/missed-alert', () => HttpResponse.json({ enabled, failed: false })),
+        http.delete('/api/users/1/missed-alert', () => {
+          enabled = false;
+          return new HttpResponse(null, { status: 204 });
+        })
+      );
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: '미응답 알림 끄기' }));
+      expect(await screen.findByRole('link', { name: '알림 받기' })).toBeInTheDocument();
+    });
+
+    it('asks to reconnect after a failed alert', async () => {
+      answer({ enabled: true, failed: true });
+      renderPage();
+      expect(await screen.findByText(/마지막 알림을 보내지 못했어요/)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '다시 연결하기' })).toBeInTheDocument();
+    });
+  });
 });

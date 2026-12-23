@@ -90,6 +90,15 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .is-off .item__name { color: var(--color-ink-muted); }
 .is-off .item__row img { filter: grayscale(1); }
 
+/* ── 미응답 알림 설정 ──────────────────── */
+.alert-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+.alert-setting .item__text { flex: 1 1 240px; gap: 4px; }
+.alert-setting h2 { font-size: 18px; font-weight: 800; }
+.alert-setting h2 span { font-size: 15px; color: var(--color-brand-deep); }
+.alert-setting p { font-size: 15px; line-height: 1.55; color: var(--color-ink-muted); }
+.alert-setting__actions { display: flex; gap: 8px; }
+.alert-setting__actions .btn { padding: 0 18px; }
+
 /* ── 종료한 약 ─────────────────────────── */
 .ended summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 700; color: var(--color-ink-muted); cursor: pointer; }
 .ended summary::-webkit-details-marker { display: none; }

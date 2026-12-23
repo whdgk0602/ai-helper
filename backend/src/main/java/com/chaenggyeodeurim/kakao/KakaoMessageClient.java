@@ -27,21 +27,28 @@ public class KakaoMessageClient {
     }
 
     public void sendReminder(String accessToken, String text, String confirmUrl) {
+        // 본문을 누르면 자동 완료 없이 버튼이 있는 화면만 연다 (confirm.html 참고)
+        send(accessToken, text, confirmUrl + "&from=message", "약 먹었어요", confirmUrl);
+    }
+
+    public void sendMissedAlert(String accessToken, String text, String logsUrl) {
+        send(accessToken, text, logsUrl, "복용 이력 보기", logsUrl);
+    }
+
+    private void send(String accessToken, String text, String bodyUrl, String buttonTitle, String buttonUrl) {
         String templateObjectJson;
         try {
             ObjectNode templateObject = objectMapper.createObjectNode();
             templateObject.put("object_type", "text");
             templateObject.put("text", text);
-            // 본문을 누르면 자동 완료 없이 버튼이 있는 화면만 연다 (confirm.html 참고)
-            String bodyUrl = confirmUrl + "&from=message";
             ObjectNode link = templateObject.putObject("link");
             link.put("web_url", bodyUrl);
             link.put("mobile_web_url", bodyUrl);
             ObjectNode button = templateObject.putArray("buttons").addObject();
-            button.put("title", "약 먹었어요");
+            button.put("title", buttonTitle);
             ObjectNode buttonLink = button.putObject("link");
-            buttonLink.put("web_url", confirmUrl);
-            buttonLink.put("mobile_web_url", confirmUrl);
+            buttonLink.put("web_url", buttonUrl);
+            buttonLink.put("mobile_web_url", buttonUrl);
             templateObjectJson = objectMapper.writeValueAsString(templateObject);
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new KakaoApiException("카카오 메시지 템플릿 생성 실패", e);
