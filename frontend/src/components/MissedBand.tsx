@@ -64,6 +64,8 @@ export function MissedBand({ variant }: { variant: Variant }) {
   if (isError || !data) return null;
 
   const missed = data.count > 0;
+  // 프론트가 백엔드보다 먼저 배포되면 오늘 건수가 없습니다. 모르는 상태를 "모두 확인"으로 보여주지 않습니다.
+  if (!missed && data.todayTotal === undefined) return null;
   const today = resolveToday(data);
   const text = todayText(data, today);
   const state = today === 'done' ? 'clear' : today;

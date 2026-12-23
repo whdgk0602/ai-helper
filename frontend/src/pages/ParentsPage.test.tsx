@@ -103,6 +103,15 @@ describe('ParentsPage', () => {
     expect(screen.queryByText('오늘 예정된 복약 모두 확인')).not.toBeInTheDocument();
   });
 
+  it('hides the band when an older backend does not send today\'s progress', async () => {
+    server.use(http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: 0, latestScheduleId: null })));
+    renderPage();
+
+    await screen.findByRole('article', { name: '김영숙' });
+    await waitFor(() => expect(screen.queryByRole('status', { name: /미응답 건수/ })).not.toBeInTheDocument());
+    expect(screen.queryByText(/다 챙겨 드셨어요/)).not.toBeInTheDocument();
+  });
+
   it('hides the band instead of claiming all-clear when the count fails to load', async () => {
     server.use(http.get('/api/users/1/missed-logs-count', () => new HttpResponse(null, { status: 500 })));
     renderPage();
