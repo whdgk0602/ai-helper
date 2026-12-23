@@ -1,55 +1,69 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { ParentKakaoCallbackPage } from './ParentKakaoCallbackPage';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import App from '../App';
 
+let body: unknown;
 const server = setupServer(
-  http.post('/api/parents/10/kakao-link', () =>
-    HttpResponse.json({ id: 10, name: '엄마', kakaoTestUserId: null, phone: null, kakaoLinked: true })
-  )
+  http.post('/api/parent-links/tok-1', async ({ request }) => {
+    body = await request.json();
+    return new HttpResponse(null, { status: 204 });
+  })
 );
 
 beforeAll(() => server.listen());
+beforeEach(() => localStorage.clear());
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-function renderCallback(initialPath: string) {
-  return render(
-    <MemoryRouter initialEntries={[initialPath]}>
-      <Routes>
-        <Route path="/parents/kakao-callback" element={<ParentKakaoCallbackPage />} />
-        <Route path="/parents" element={<div>부모님 목록</div>} />
-      </Routes>
-    </MemoryRouter>
-  );
+/** 부모님은 로그인하지 않으므로 앱 전체 경로 설정으로 확인합니다. */
+function openCallback(query: string) {
+  window.history.pushState({}, '', `/parents/kakao-callback?${query}`);
+  render(<App />);
 }
 
-describe('ParentKakaoCallbackPage', () => {
-  it('links the parent and redirects to /parents', async () => {
-    renderCallback('/parents/kakao-callback?code=auth-code&state=10');
+const retryUrl = () => new URL(screen.getByRole('link', { name: '다시 시도하기' }).getAttribute('href')!);
 
-    await waitFor(() => expect(screen.getByText('부모님 목록')).toBeInTheDocument());
+describe('ParentKakaoCallbackPage', () => {
+  it('links without a login and tells the parent it is done', async () => {
+    openCallback('code=auth-code&state=tok-1');
+
+    expect(await screen.findByText('알림 받을 준비가 끝났어요')).toBeInTheDocument();
+    expect(body).toEqual({ code: 'auth-code', redirectUri: `${window.location.origin}/parents/kakao-callback` });
   });
 
-  it('shows an error when code or state is missing', () => {
-    renderCallback('/parents/kakao-callback?code=auth-code');
+  it('shows why the account was refused and asks for message consent again', async () => {
+    server.use(
+      http.post('/api/parent-links/tok-1', () => HttpResponse.json({ error: '동의가 필요해요.' }, { status: 403 }))
+    );
+    openCallback('code=auth-code&state=tok-1');
+
+    expect(await screen.findByText('동의가 필요해요.')).toBeInTheDocument();
+    expect(retryUrl().searchParams.get('scope')).toBe('talk_message');
+    expect(retryUrl().searchParams.get('state')).toBe('tok-1');
+  });
+
+  it('lets the parent try again after closing the consent screen', () => {
+    openCallback('error=access_denied&state=tok-1');
 
     expect(screen.getByText('연동하지 못했어요')).toBeInTheDocument();
-    expect(screen.getByText(/카카오 연동에 필요한 정보가 없습니다\./)).toBeInTheDocument();
-    // state(부모님 id)가 없으면 다시 연동할 대상을 알 수 없으므로 목록으로만 보냅니다
-    expect(screen.queryByRole('button', { name: '다시 연동하기' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '부모님 목록으로' })).toHaveAttribute('href', '/parents');
+    expect(retryUrl().searchParams.get('scope')).toBeNull();
   });
 
-  it('shows an error when the link request fails', async () => {
-    server.use(http.post('/api/parents/10/kakao-link', () => new HttpResponse(null, { status: 502 })));
+  it('lets the parent try again after a server failure', async () => {
+    server.use(http.post('/api/parent-links/tok-1', () => new HttpResponse(null, { status: 502 })));
+    openCallback('code=auth-code&state=tok-1');
 
-    renderCallback('/parents/kakao-callback?code=bad-code&state=10');
+    expect(await screen.findByText('연동하지 못했어요')).toBeInTheDocument();
+    expect(retryUrl().searchParams.get('state')).toBe('tok-1');
+  });
 
-    await waitFor(() => expect(screen.getByText('연동하지 못했어요')).toBeInTheDocument());
-    expect(screen.getByText(/등록한 부모님 정보는 그대로예요/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '다시 연동하기' })).toBeInTheDocument();
+  it('does not offer a retry for a used or expired link', async () => {
+    server.use(http.post('/api/parent-links/tok-1', () => HttpResponse.json({}, { status: 404 })));
+    openCallback('code=auth-code&state=tok-1');
+
+    expect(await screen.findByText('사용할 수 없는 링크예요')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '다시 시도하기' })).not.toBeInTheDocument();
   });
 });

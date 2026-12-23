@@ -12,10 +12,13 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(name = "parents")
 public class Parent {
+
+    private static final int LINK_VALID_DAYS = 7;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,6 +41,11 @@ public class Parent {
 
     private LocalDateTime kakaoTokenExpiresAt;
 
+    /** 부모님이 본인 휴대폰에서 연동할 때 여는 링크의 토큰. 연동에 성공하면 지운다. */
+    private String linkToken;
+
+    private LocalDateTime linkTokenExpiresAt;
+
     protected Parent() {
     }
 
@@ -52,6 +60,28 @@ public class Parent {
         this.kakaoAccessToken = accessToken;
         this.kakaoRefreshToken = refreshToken;
         this.kakaoTokenExpiresAt = expiresAt;
+    }
+
+    /** 유효한 링크가 있으면 기한만 늘려, 이미 보낸 링크도 계속 쓸 수 있게 한다. */
+    public String issueLinkToken(LocalDateTime now) {
+        if (!isLinkTokenValid(now)) {
+            this.linkToken = UUID.randomUUID().toString();
+        }
+        this.linkTokenExpiresAt = now.plusDays(LINK_VALID_DAYS);
+        return linkToken;
+    }
+
+    public boolean isLinkTokenValid(LocalDateTime now) {
+        return linkToken != null && now.isBefore(linkTokenExpiresAt);
+    }
+
+    public void clearLinkToken() {
+        this.linkToken = null;
+        this.linkTokenExpiresAt = null;
+    }
+
+    public LocalDateTime getLinkTokenExpiresAt() {
+        return linkTokenExpiresAt;
     }
 
     public Long getId() {

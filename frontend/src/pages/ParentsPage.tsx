@@ -1,13 +1,13 @@
 import { FormEvent, useCallback, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ParentToday } from '../api/logs';
+import { LIVE_REFRESH, ParentToday } from '../api/logs';
 import { deleteParent, listParents, Parent, registerParent } from '../api/parents';
 import { listSchedules } from '../api/schedules';
 import { useAuth } from '../auth/AuthContext';
-import { buildKakaoAuthorizeUrl, parentLinkCallbackRedirectUri } from '../auth/kakao';
 import { ChevronRight, PlusIcon, StatusIcon, TakenIcon, UnlinkedIcon } from '../components/Icons';
 import { EmptyPicture, ParentIcon } from '../components/Illustrations';
+import { LinkInvite } from '../components/LinkInvite';
 import { MissedAlertSetting } from '../components/MissedAlertSetting';
 import { MissedBand, useMissedSummary } from '../components/MissedBand';
 import { ListSkeleton, QueryErrorView, Sheet, StateView, useIsDesktop } from '../components/ui';
@@ -25,6 +25,7 @@ export function ParentsPage() {
   const parentsQuery = useQuery({
     queryKey: ['parents', userId],
     queryFn: () => listParents(userId),
+    ...LIVE_REFRESH, // 부모님이 연동을 마치면 화면에 반영됩니다
   });
 
   const deleteMutation = useMutation({
@@ -49,11 +50,13 @@ export function ParentsPage() {
   );
 
   const parents = parentsQuery.data ?? [];
+  // 자동 갱신이 실패해도 이미 보이던 목록은 그대로 둡니다.
+  const loadFailed = parentsQuery.isError && !parentsQuery.data;
 
   let main;
   if (parentsQuery.isLoading) {
     main = <ListSkeleton message="부모님 목록을 불러오고 있어요" detail="tile" />;
-  } else if (parentsQuery.isError) {
+  } else if (loadFailed) {
     main = (
       <QueryErrorView
         error={parentsQuery.error}
@@ -104,8 +107,8 @@ export function ParentsPage() {
     );
   }
 
-  const showBand = !parentsQuery.isError && !(parentsQuery.isSuccess && parents.length === 0);
-  const showForm = isDesktop && !parentsQuery.isError;
+  const showBand = !loadFailed && !(parentsQuery.data && parents.length === 0);
+  const showForm = isDesktop && !loadFailed;
 
   return (
     <>
@@ -331,16 +334,8 @@ function ParentItem({ parent, parents, onDelete }: { parent: Parent; parents: Pa
           전화하기
         </a>
       )}
-      {!parent.kakaoLinked && (
-        <button
-          type="button"
-          className="btn btn--primary btn--block item__link-btn"
-          onClick={() =>
-            (window.location.href = buildKakaoAuthorizeUrl(parentLinkCallbackRedirectUri(), String(parent.id)))
-          }
-        >
-          카카오 계정 연동하기
-        </button>
+      {(!parent.kakaoLinked || (today !== undefined && today.failed > 0)) && (
+        <LinkInvite parent={parent} again={parent.kakaoLinked} />
       )}
       <Link to={`/parents/${parent.id}/schedules`} className="tile">
         <span>복약 스케줄 {scheduleCount === null ? '확인 중' : <b>{scheduleCount}개</b>}</span>

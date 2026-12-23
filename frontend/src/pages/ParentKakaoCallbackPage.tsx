@@ -1,76 +1,95 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { ApiError } from '../api/client';
 import { linkParentKakao } from '../api/parents';
-import { buildKakaoAuthorizeUrl, parentLinkCallbackRedirectUri } from '../auth/kakao';
+import { buildParentLinkUrl, parentLinkCallbackRedirectUri } from '../auth/kakao';
 import { HappyMandarin, WorriedMandarin } from '../components/Illustrations';
 import { BareScreen, StateView } from '../components/ui';
+import { UnusableLink } from './ParentLinkPage';
 
+type Result =
+  | { step: 'linking' | 'done' | 'unusable' }
+  /** refused: 서버가 거절한 이유. 카카오 동의를 다시 받아야 합니다 */
+  | { step: 'failed'; refused?: string };
+
+/** 부모님이 카카오 동의를 마치고 돌아오는 화면. 부모님은 로그인하지 않습니다. */
 export function ParentKakaoCallbackPage() {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const [error, setError] = useState<string | null>(null);
-  const parentId = searchParams.get('state');
+  const token = searchParams.get('state');
+  const code = searchParams.get('code');
+  const [result, setResult] = useState<Result>({ step: 'linking' });
 
   useEffect(() => {
-    const code = searchParams.get('code');
-    if (!code || !parentId) {
-      setError('카카오 연동에 필요한 정보가 없습니다.');
+    if (!token || !code) {
+      setResult({ step: token ? 'failed' : 'unusable' });
       return;
     }
+    linkParentKakao(token, code, parentLinkCallbackRedirectUri())
+      .then(() => setResult({ step: 'done' }))
+      .catch((e) => {
+        const status = e instanceof ApiError ? e.status : undefined;
+        if (status === 404) setResult({ step: 'unusable' });
+        else setResult({ step: 'failed', refused: status === 403 ? e.message : undefined });
+      });
+  }, [token, code]);
 
-    linkParentKakao(Number(parentId), code, parentLinkCallbackRedirectUri())
-      .then(() => navigate('/parents', { replace: true }))
-      .catch(() => setError('카카오 계정 연동에 실패했습니다. 다시 시도해주세요.'));
-  }, [searchParams, parentId, navigate]);
+  if (result.step === 'unusable') return <UnusableLink />;
 
-  if (error) {
+  if (result.step === 'failed') {
     return (
-      <BareScreen brand={false}>
-        <StateView
-          illustration={<WorriedMandarin />}
-          title="연동하지 못했어요"
-          body={`${error}\n카카오 동의 화면이 닫혔거나\n연결이 잠시 끊겼을 수 있어요.\n등록한 부모님 정보는 그대로예요.`}
-        >
-          {parentId && (
-            <button
-              type="button"
+      <BareScreen>
+        <div className="for-parent">
+          <StateView
+            illustration={<WorriedMandarin />}
+            title="연동하지 못했어요"
+            body={result.refused ?? '카카오 동의 화면이 닫혔거나 연결이 잠시 끊겼을 수 있어요.'}
+          >
+            <a
+              href={buildParentLinkUrl(token!, result.refused ? 'talk_message' : undefined)}
               className="btn btn--primary btn--block"
-              onClick={() => (window.location.href = buildKakaoAuthorizeUrl(parentLinkCallbackRedirectUri(), parentId))}
             >
-              다시 연동하기
-            </button>
-          )}
-          <Link to="/parents" className="btn btn--text btn--block">
-            부모님 목록으로
-          </Link>
-        </StateView>
+              다시 시도하기
+            </a>
+          </StateView>
+        </div>
+      </BareScreen>
+    );
+  }
+
+  if (result.step === 'done') {
+    return (
+      <BareScreen>
+        <div className="for-parent">
+          <StateView
+            live
+            illustration={<HappyMandarin />}
+            title="알림 받을 준비가 끝났어요"
+            body={'약 드실 시간에 카카오톡을 보내드릴게요.\n이 화면은 닫으셔도 돼요.'}
+          />
+        </div>
       </BareScreen>
     );
   }
 
   return (
-    <BareScreen brand={false}>
-      <StateView
-        live
-        illustration={
-          <div className="linking" aria-hidden="true">
-            <HappyMandarin />
-            <span className="linking__dots">
-              <span />
-              <span />
-              <span />
-            </span>
-          </div>
-        }
-        title={
-          <>
-            카카오 계정을
-            <br />
-            연동하고 있어요
-          </>
-        }
-        body="끝나면 부모님 목록으로 이동해요."
-      />
+    <BareScreen>
+      <div className="for-parent">
+        <StateView
+          live
+          illustration={
+            <div className="linking" aria-hidden="true">
+              <HappyMandarin />
+              <span className="linking__dots">
+                <span />
+                <span />
+                <span />
+              </span>
+            </div>
+          }
+          title="연동하고 있어요"
+          body="잠시만 기다려 주세요."
+        />
+      </div>
     </BareScreen>
   );
 }

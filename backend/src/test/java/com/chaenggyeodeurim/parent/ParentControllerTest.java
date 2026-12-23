@@ -1,9 +1,6 @@
 package com.chaenggyeodeurim.parent;
 
 import com.chaenggyeodeurim.auth.TokenService;
-import com.chaenggyeodeurim.kakao.KakaoApiException;
-import com.chaenggyeodeurim.kakao.KakaoOAuthClient;
-import com.chaenggyeodeurim.kakao.KakaoTokenResponse;
 import com.chaenggyeodeurim.medication.MedicationLog;
 import com.chaenggyeodeurim.medication.MedicationLogRepository;
 import com.chaenggyeodeurim.medication.MedicationSchedule;
@@ -15,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +21,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Set;
 
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -57,9 +52,6 @@ class ParentControllerTest {
 
     @Autowired
     private TokenService tokenService;
-
-    @MockBean
-    private KakaoOAuthClient kakaoOAuthClient;
 
     @Test
     void registerListAndDeleteParent() throws Exception {
@@ -121,67 +113,6 @@ class ParentControllerTest {
     }
 
     @Test
-    void linkKakaoAccount_exchangesCodeAndStoresTokens() throws Exception {
-        User user = userRepository.save(new User("kakao-link-test", "자녀A", "a@example.com"));
-        String token = tokenService.issue(user.getId());
-        ParentRegisterRequest request = new ParentRegisterRequest("엄마", "kakao-test-link", "010-0000-0000");
-        String body = mockMvc.perform(post("/api/users/" + user.getId() + "/parents")
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-        ParentResponse created = objectMapper.readValue(body, ParentResponse.class);
-
-        when(kakaoOAuthClient.exchangeToken("auth-code", "http://localhost:3000/parent-cb"))
-                .thenReturn(new KakaoTokenResponse("acc-1", "ref-1", 21599));
-
-        KakaoLinkRequest linkRequest = new KakaoLinkRequest("auth-code", "http://localhost:3000/parent-cb");
-
-        mockMvc.perform(post("/api/parents/" + created.id() + "/kakao-link")
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(linkRequest)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.kakaoLinked").value(true));
-    }
-
-    @Test
-    void linkKakaoAccount_withUnknownParentReturnsNotFound() throws Exception {
-        User user = userRepository.save(new User("kakao-link-unknown-test", "자녀A", "a@example.com"));
-        String token = tokenService.issue(user.getId());
-        KakaoLinkRequest linkRequest = new KakaoLinkRequest("auth-code", "http://localhost:3000/parent-cb");
-
-        mockMvc.perform(post("/api/parents/999999/kakao-link")
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(linkRequest)))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error").exists());
-    }
-
-    @Test
-    void linkKakaoAccount_whenKakaoCallFailsReturnsBadGateway() throws Exception {
-        User user = userRepository.save(new User("kakao-link-fail-test", "자녀A", "a@example.com"));
-        String token = tokenService.issue(user.getId());
-        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-link-fail", "010-0000-0000"));
-
-        when(kakaoOAuthClient.exchangeToken("bad-code", "http://localhost:3000/parent-cb"))
-                .thenThrow(new KakaoApiException("카카오 토큰 발급 실패"));
-
-        KakaoLinkRequest linkRequest = new KakaoLinkRequest("bad-code", "http://localhost:3000/parent-cb");
-
-        mockMvc.perform(post("/api/parents/" + parent.getId() + "/kakao-link")
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(linkRequest)))
-                .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.error").exists());
-    }
-
-    @Test
     void listParents_asDifferentUser_returnsForbidden() throws Exception {
         User user = userRepository.save(new User("kakao-parent-forbidden", "자녀A", "a@example.com"));
         String otherUsersToken = tokenService.issue(user.getId() + 999);
@@ -199,20 +130,6 @@ class ParentControllerTest {
 
         mockMvc.perform(delete("/api/parents/" + parent.getId())
                         .header("Authorization", "Bearer " + otherUsersToken))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void linkKakaoAccount_asDifferentUser_returnsForbidden() throws Exception {
-        User owner = userRepository.save(new User("kakao-parent-owner-2", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-owner-2", "010-0000-0000"));
-        String otherUsersToken = tokenService.issue(owner.getId() + 999);
-        KakaoLinkRequest linkRequest = new KakaoLinkRequest("auth-code", "http://localhost:3000/parent-cb");
-
-        mockMvc.perform(post("/api/parents/" + parent.getId() + "/kakao-link")
-                        .header("Authorization", "Bearer " + otherUsersToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(linkRequest)))
                 .andExpect(status().isForbidden());
     }
 }

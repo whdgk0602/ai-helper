@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderRoute } from '../test/renderWithProviders';
 import { ParentsPage } from './ParentsPage';
 
@@ -66,7 +66,7 @@ describe('ParentsPage', () => {
     const park = screen.getByRole('article', { name: '박정호' });
     expect(within(park).getByText('전화번호 없음')).toBeInTheDocument();
     expect(within(park).getByText('카카오 미연동')).toBeInTheDocument();
-    expect(within(park).getByRole('button', { name: '카카오 계정 연동하기' })).toBeInTheDocument();
+    expect(within(park).getByRole('button', { name: '박정호 님께 연동 링크 보내기' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '부모님 2' })).toBeInTheDocument();
   });
 
@@ -228,6 +228,58 @@ describe('ParentsPage', () => {
       const kim = await screen.findByRole('article', { name: '김영숙' });
       await within(kim).findByText('카카오 연동됨');
       expect(within(kim).queryByText(/^오늘/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('link invite', () => {
+    const linkUrl = `${window.location.origin}/link/tok-1`;
+    beforeEach(() => {
+      server.use(
+        http.post('/api/parents/:id/link-invite', () =>
+          HttpResponse.json({ token: 'tok-1', expiresAt: '2026-12-30T10:00:00' })
+        )
+      );
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'share');
+    });
+
+    it('creates a link the child can copy', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: '박정호 님께 연동 링크 보내기' }));
+
+      expect(await screen.findByLabelText('연동 링크')).toHaveValue(linkUrl);
+      expect(screen.queryByRole('button', { name: '공유하기' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: '복사하기' }));
+      expect(await screen.findByText('복사했어요. 부모님께 보내 주세요.')).toBeInTheDocument();
+      expect(await navigator.clipboard.readText()).toContain(linkUrl);
+    });
+
+    it('shares through the phone when it can', async () => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: '박정호 님께 연동 링크 보내기' }));
+      await user.click(await screen.findByRole('button', { name: '공유하기' }));
+
+      expect(share).toHaveBeenCalledWith({ text: expect.stringContaining('박정호 님'), url: linkUrl });
+    });
+
+    it('says so when the link cannot be created', async () => {
+      server.use(http.post('/api/parents/:id/link-invite', () => new HttpResponse(null, { status: 500 })));
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: '박정호 님께 연동 링크 보내기' }));
+
+      expect(await screen.findByText(/링크를 만들지 못했어요/)).toBeInTheDocument();
+    });
+
+    it('offers a linked parent a new link only after a failed send', async () => {
+      missed = { ...noMissed(), parents: [{ parentId: 10, total: 1, completed: 0, missed: 0, failed: 1 }] };
+      renderPage();
+      expect(await screen.findByRole('button', { name: '김영숙 님께 연동 링크 다시 보내기' })).toBeInTheDocument();
     });
   });
 

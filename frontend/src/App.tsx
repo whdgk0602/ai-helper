@@ -6,6 +6,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
 import { ParentKakaoCallbackPage } from './pages/ParentKakaoCallbackPage';
+import { ParentLinkPage } from './pages/ParentLinkPage';
 import { ParentsPage } from './pages/ParentsPage';
 import { SchedulesPage } from './pages/SchedulesPage';
 import { LogsPage } from './pages/LogsPage';
@@ -27,8 +28,10 @@ function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
+            {/* 부모님이 여는 화면: 로그인하지 않습니다 */}
+            <Route path="/link/:token" element={<ParentLinkPage />} />
+            <Route path="/parents/kakao-callback" element={<ParentKakaoCallbackPage />} />
             <Route element={<ProtectedRoute />}>
-              <Route path="/parents/kakao-callback" element={<ParentKakaoCallbackPage />} />
               <Route element={<AppLayout />}>
                 <Route path="/parents" element={<ParentsPage />} />
                 <Route path="/parents/:parentId/schedules" element={<SchedulesPage />} />

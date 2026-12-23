@@ -27,3 +27,8 @@ export function loginCallbackRedirectUri(): string {
 export function parentLinkCallbackRedirectUri(): string {
   return `${window.location.origin}/parents/kakao-callback`;
 }
+
+/** state에 연동 링크 토큰을 담아, 콜백에서 어느 부모님인지 알아냅니다. */
+export function buildParentLinkUrl(token: string, scope?: string): string {
+  return buildKakaoAuthorizeUrl(parentLinkCallbackRedirectUri(), token, scope);
+}

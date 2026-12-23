@@ -1,7 +1,6 @@
 package com.chaenggyeodeurim.parent;
 
 import com.chaenggyeodeurim.kakao.KakaoOAuthClient;
-import com.chaenggyeodeurim.kakao.KakaoTokenResponse;
 import com.chaenggyeodeurim.medication.MedicationLogRepository;
 import com.chaenggyeodeurim.medication.MedicationScheduleRepository;
 import com.chaenggyeodeurim.user.User;
@@ -76,22 +75,5 @@ class ParentServiceTest {
 
         verify(scheduleRepository).deleteByParentId(5L);
         verify(parentRepository).deleteById(5L);
-    }
-
-    @Test
-    void linkKakaoAccount_exchangesCodeAndStoresTokensOnParent() {
-        User user = mock(User.class);
-        when(user.getId()).thenReturn(1L);
-        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
-        when(parentRepository.findById(1L)).thenReturn(Optional.of(parent));
-        when(kakaoOAuthClient.exchangeToken("auth-code", "http://localhost:3000/cb"))
-                .thenReturn(new KakaoTokenResponse("acc-1", "ref-1", 21599));
-        when(parentRepository.save(any(Parent.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        Parent result = parentService.linkKakaoAccount(1L, "auth-code", "http://localhost:3000/cb", 1L);
-
-        assertThat(result.getKakaoAccessToken()).isEqualTo("acc-1");
-        assertThat(result.getKakaoRefreshToken()).isEqualTo("ref-1");
-        assertThat(result.isKakaoLinked()).isTrue();
     }
 }
