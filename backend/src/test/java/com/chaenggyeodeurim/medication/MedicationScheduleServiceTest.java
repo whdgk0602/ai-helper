@@ -94,4 +94,32 @@ class MedicationScheduleServiceTest {
         inOrder.verify(logRepository).deleteByScheduleId(9L);
         inOrder.verify(scheduleRepository).deleteById(9L);
     }
+
+    @Test
+    void createSchedule_startsFromNow() {
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(1L);
+        when(parentRepository.findById(1L)).thenReturn(Optional.of(new Parent(user, "엄마", null, null)));
+        when(scheduleRepository.save(any(MedicationSchedule.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        MedicationSchedule result = scheduleService.createSchedule(1L, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY), 1L);
+
+        assertThat(result.getActiveFrom()).isNotNull();
+    }
+
+    @Test
+    void setActive_restartsFromNowOnlyWhenTurnedBackOn() {
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(1L);
+        MedicationSchedule schedule = new MedicationSchedule(
+                new Parent(user, "엄마", null, null), "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+        when(scheduleRepository.findById(1L)).thenReturn(Optional.of(schedule));
+
+        scheduleService.setActive(1L, true, 1L);
+        assertThat(schedule.getActiveFrom()).isNull();
+
+        scheduleService.setActive(1L, false, 1L);
+        scheduleService.setActive(1L, true, 1L);
+        assertThat(schedule.getActiveFrom()).isNotNull();
+    }
 }

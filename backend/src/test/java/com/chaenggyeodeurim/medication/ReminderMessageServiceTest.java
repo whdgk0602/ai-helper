@@ -88,19 +88,20 @@ class ReminderMessageServiceTest {
     }
 
     @Test
-    void sendReminder_withoutKakaoLink_leavesLogUnmarkedForRetryAfterLinking() {
+    void sendReminder_withoutKakaoLink_recordsReasonButKeepsLogRetryable() {
         Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
         MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
         MedicationLog log = new MedicationLog(schedule, LocalDateTime.of(2026, 10, 24, 8, 0));
 
         service().sendReminder(log);
+        service().sendReminder(log);
 
         // The log stays PENDING/unnotified so the next tick retries it once the parent links Kakao.
         assertThat(log.getNotifiedAt()).isNull();
-        assertThat(log.getSendFailureReason()).isNull();
+        assertThat(log.getSendFailureReason()).isEqualTo("카카오가 연동되지 않아 보내지 못했어요");
         assertThat(log.getStatus()).isEqualTo(MedicationLogStatus.PENDING);
         verify(kakaoMessageClient, never()).sendReminder(anyString(), anyString(), anyString());
-        verify(logRepository, never()).save(any(MedicationLog.class));
+        verify(logRepository, times(1)).save(any(MedicationLog.class));
     }
 
     @Test

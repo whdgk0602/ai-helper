@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -32,7 +33,9 @@ public class MedicationScheduleService {
         Parent parent = parentRepository.findById(parentId)
                 .orElseThrow(() -> new NoSuchElementException("Parent not found: " + parentId));
         OwnershipGuard.requireOwner(parent.getUser().getId(), authenticatedUserId);
-        return scheduleRepository.save(new MedicationSchedule(parent, medName, reminderTime, daysOfWeek));
+        MedicationSchedule schedule = new MedicationSchedule(parent, medName, reminderTime, daysOfWeek);
+        schedule.startFrom(LocalDateTime.now());
+        return scheduleRepository.save(schedule);
     }
 
     @Transactional
@@ -56,6 +59,9 @@ public class MedicationScheduleService {
         MedicationSchedule schedule = scheduleRepository.findById(scheduleId)
                 .orElseThrow(() -> new NoSuchElementException("Schedule not found: " + scheduleId));
         OwnershipGuard.requireOwner(schedule.getParent().getUser().getId(), authenticatedUserId);
+        if (active && !schedule.isActive()) {
+            schedule.startFrom(LocalDateTime.now());
+        }
         schedule.setActive(active);
         scheduleRepository.save(schedule);
     }

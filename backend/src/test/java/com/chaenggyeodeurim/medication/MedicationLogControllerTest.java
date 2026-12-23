@@ -20,9 +20,12 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -63,7 +66,7 @@ class MedicationLogControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("PENDING"));
 
-        mockMvc.perform(get("/api/logs/" + log.getId() + "/confirm").param("token", log.getConfirmToken()))
+        mockMvc.perform(post("/api/logs/" + log.getId() + "/confirm").param("token", log.getConfirmToken()))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(content().string(containsString("완료되었습니다")))
@@ -113,9 +116,11 @@ class MedicationLogControllerTest {
         oldMissed.markMissed();
         logRepository.save(oldMissed);
         MedicationLog earlierMissed = new MedicationLog(otherSchedule, today8.minusDays(3));
+        earlierMissed.markNotificationSent(today8.minusDays(3));
         earlierMissed.markMissed();
         logRepository.save(earlierMissed);
         MedicationLog latestMissed = new MedicationLog(schedule, today8.minusDays(1));
+        latestMissed.markNotificationSent(today8.minusDays(1));
         latestMissed.markMissed();
         logRepository.save(latestMissed);
         logRepository.save(new MedicationLog(schedule, today8));
@@ -188,5 +193,60 @@ class MedicationLogControllerTest {
         mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs")
                         .header("Authorization", "Bearer " + otherUsersToken))
                 .andExpect(status().isForbidden());
+    }
+
+    private MedicationLog savedLog(String kakaoId) {
+        User user = userRepository.save(new User(kakaoId, "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", null, null));
+        MedicationSchedule schedule = scheduleRepository.save(
+                new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
+        return logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0)));
+    }
+
+    @Test
+    void openingConfirmLink_doesNotCompleteTheLog() throws Exception {
+        MedicationLog log = savedLog("kakao-log-ctrl-8");
+
+        mockMvc.perform(get("/api/logs/" + log.getId() + "/confirm").param("token", log.getConfirmToken()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().string(containsString("약 먹었어요")))
+                .andExpect(content().string(containsString("method=\"post\"")));
+
+        assertThat(logRepository.findById(log.getId()).orElseThrow().getStatus()).isEqualTo(MedicationLogStatus.PENDING);
+    }
+
+    @Test
+    void confirmPost_isAcceptedFromTheBackendsOwnOrigin() throws Exception {
+        MedicationLog log = savedLog("kakao-log-ctrl-9");
+
+        // 프록시 뒤에서는 확인 화면의 폼 전송도 다른 출처로 보인다
+        mockMvc.perform(post("/api/logs/" + log.getId() + "/confirm").param("token", log.getConfirmToken())
+                        .header("Origin", "https://backend.example.com"))
+                .andExpect(status().isOk());
+
+        assertThat(logRepository.findById(log.getId()).orElseThrow().getStatus()).isEqualTo(MedicationLogStatus.COMPLETED);
+    }
+
+    @Test
+    void confirmPost_withWrongToken_isForbidden() throws Exception {
+        MedicationLog log = savedLog("kakao-log-ctrl-10");
+
+        mockMvc.perform(post("/api/logs/" + log.getId() + "/confirm").param("token", "wrong-token"))
+                .andExpect(status().isForbidden());
+
+        assertThat(logRepository.findById(log.getId()).orElseThrow().getStatus()).isEqualTo(MedicationLogStatus.PENDING);
+    }
+
+    @Test
+    void listLogs_explainsLogsClosedWithoutEverBeingSent() throws Exception {
+        MedicationLog log = savedLog("kakao-log-ctrl-11");
+        log.markMissed();
+        logRepository.save(log);
+
+        mockMvc.perform(get("/api/schedules/" + log.getSchedule().getId() + "/logs")
+                        .header("Authorization", "Bearer " + tokenService.issue(log.getSchedule().getParent().getUser().getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].sendFailureReason").value("제시간에 알림을 보내지 못했어요"));
     }
 }

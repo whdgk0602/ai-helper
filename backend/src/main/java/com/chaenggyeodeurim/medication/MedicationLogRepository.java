@@ -2,6 +2,8 @@ package com.chaenggyeodeurim.medication;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,12 +24,15 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
     @EntityGraph(attributePaths = {"schedule", "schedule.parent"})
     List<MedicationLog> findByStatusAndNotifiedAtIsNull(MedicationLogStatus status);
 
-    long countByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
-            MedicationLogStatus status, Long userId, LocalDateTime since);
-
-    @EntityGraph(attributePaths = {"schedule"})
-    Optional<MedicationLog> findFirstByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqualOrderByScheduledAtDesc(
-            MedicationLogStatus status, Long userId, LocalDateTime since);
+    /** 알림이 실제로 나갔는데 답이 없는 기록만, 최근 것부터. 보내지 못한 기록은 미응답이 아니다. */
+    @Query("""
+            select l from MedicationLog l join fetch l.schedule s
+            where l.status = com.chaenggyeodeurim.medication.MedicationLogStatus.MISSED
+              and l.notifiedAt is not null and l.sendFailureReason is null
+              and s.parent.user.id = :userId and l.scheduledAt >= :since
+            order by l.scheduledAt desc
+            """)
+    List<MedicationLog> findUnanswered(@Param("userId") Long userId, @Param("since") LocalDateTime since);
 
     @EntityGraph(attributePaths = {"schedule"})
     List<MedicationLog> findBySchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(Long userId, LocalDateTime since);

@@ -21,6 +21,7 @@ import java.util.UUID;
 public class MedicationLog {
 
     static final int SEND_FAILURE_REASON_MAX_LENGTH = 500;
+    static final String NOT_SENT_IN_TIME_REASON = "제시간에 알림을 보내지 못했어요";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -69,6 +70,19 @@ public class MedicationLog {
         if (this.status == MedicationLogStatus.PENDING) {
             this.status = MedicationLogStatus.MISSED;
         }
+    }
+
+    /** 아직 보내지 못했지만 다음 분에 다시 시도할 기록. notifiedAt을 비워 두어 재시도 대상에 남긴다. */
+    public void markNotSentYet(String reason) {
+        this.sendFailureReason = truncateReason(reason);
+    }
+
+    /**
+     * 부모님이 답하지 않은 것이 아니라 알림이 닿지 못한 기록인지.
+     * DB 상태값을 늘리지 않으므로 예전 기록에도 같은 기준이 적용된다.
+     */
+    public boolean isUndelivered() {
+        return status != MedicationLogStatus.COMPLETED && getSendFailureReason() != null;
     }
 
     public void markNotificationSent(LocalDateTime notifiedAt) {
@@ -121,6 +135,9 @@ public class MedicationLog {
     }
 
     public String getSendFailureReason() {
+        if (sendFailureReason == null && status == MedicationLogStatus.MISSED && notifiedAt == null) {
+            return NOT_SENT_IN_TIME_REASON;
+        }
         return sendFailureReason;
     }
 }

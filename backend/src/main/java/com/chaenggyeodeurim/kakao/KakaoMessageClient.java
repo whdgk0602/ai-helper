@@ -32,9 +32,11 @@ public class KakaoMessageClient {
             ObjectNode templateObject = objectMapper.createObjectNode();
             templateObject.put("object_type", "text");
             templateObject.put("text", medName + " 드실 시간이에요.\n약을 드신 다음, 아래 버튼을 한 번 눌러 주세요.");
+            // 본문을 누르면 자동 완료 없이 버튼이 있는 화면만 연다 (confirm.html 참고)
+            String bodyUrl = confirmUrl + "&from=message";
             ObjectNode link = templateObject.putObject("link");
-            link.put("web_url", confirmUrl);
-            link.put("mobile_web_url", confirmUrl);
+            link.put("web_url", bodyUrl);
+            link.put("mobile_web_url", bodyUrl);
             ObjectNode button = templateObject.putArray("buttons").addObject();
             button.put("title", "약 먹었어요");
             ObjectNode buttonLink = button.putObject("link");

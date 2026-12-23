@@ -115,6 +115,9 @@ class KakaoMessageClientTest {
                     assertThat(buttons.get(0).get("title").asText()).isEqualTo("약 먹었어요");
                     assertThat(templateObject.get("text").asText())
                             .isEqualTo("혈압약 드실 시간이에요.\n약을 드신 다음, 아래 버튼을 한 번 눌러 주세요.");
+                    // 본문을 누르는 것만으로 복용 완료가 되지 않도록 본문 링크는 따로 구분한다
+                    assertThat(templateObject.get("link").get("mobile_web_url").asText())
+                            .isEqualTo("http://localhost:8080/api/logs/1/confirm?token=abc&from=message");
                     assertThat(buttons.get(0).get("link").get("web_url").asText())
                             .isEqualTo("http://localhost:8080/api/logs/1/confirm?token=abc");
                 })

@@ -88,13 +88,14 @@ class MedicationLogRepositoryTest {
     }
 
     @Test
-    void countByStatusAndSchedule_Parent_User_Id_countsOnlyMissedLogsForThatUser() {
+    void findUnanswered_returnsOnlyMissedLogsForThatUser() {
         User owner = userRepository.save(new User("kakao-owner", "자녀A", "a@example.com"));
         Parent ownerParent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-1", "010-0000-0000"));
         MedicationSchedule ownerSchedule = scheduleRepository.save(
                 new MedicationSchedule(ownerParent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
 
         MedicationLog missed = new MedicationLog(ownerSchedule, LocalDateTime.of(2026, 8, 24, 8, 0));
+        missed.markNotificationSent(LocalDateTime.of(2026, 8, 24, 8, 0));
         missed.markMissed();
         logRepository.save(missed);
         logRepository.save(new MedicationLog(ownerSchedule, LocalDateTime.of(2026, 8, 25, 8, 0)));
@@ -104,17 +105,16 @@ class MedicationLogRepositoryTest {
         MedicationSchedule otherSchedule = scheduleRepository.save(
                 new MedicationSchedule(otherParent, "당뇨약", LocalTime.of(9, 0), Set.of(DayOfWeek.MONDAY)));
         MedicationLog otherMissed = new MedicationLog(otherSchedule, LocalDateTime.of(2026, 8, 24, 9, 0));
+        otherMissed.markNotificationSent(LocalDateTime.of(2026, 8, 24, 9, 0));
         otherMissed.markMissed();
         logRepository.save(otherMissed);
 
-        long count = logRepository.countByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
-                MedicationLogStatus.MISSED, owner.getId(), LocalDateTime.of(2026, 8, 1, 0, 0));
-
-        assertThat(count).isEqualTo(1);
+        assertThat(logRepository.findUnanswered(owner.getId(), LocalDateTime.of(2026, 8, 1, 0, 0)))
+                .containsExactly(missed);
     }
 
     @Test
-    void missedQueries_ignoreLogsBeforeSinceAndReturnLatestFirst() {
+    void findUnanswered_ignoresOldAndUndeliveredLogsAndReturnsLatestFirst() {
         User owner = userRepository.save(new User("kakao-owner-2", "자녀A", "a@example.com"));
         Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-3", "010-0000-0000"));
         MedicationSchedule morning = scheduleRepository.save(
@@ -123,25 +123,27 @@ class MedicationLogRepositoryTest {
                 new MedicationSchedule(parent, "당뇨약", LocalTime.of(19, 0), Set.of(DayOfWeek.MONDAY)));
 
         MedicationLog tooOld = new MedicationLog(evening, LocalDateTime.of(2026, 12, 15, 19, 0));
+        tooOld.markNotificationSent(tooOld.getScheduledAt());
         tooOld.markMissed();
         logRepository.save(tooOld);
         MedicationLog earlier = new MedicationLog(evening, LocalDateTime.of(2026, 12, 18, 19, 0));
+        earlier.markNotificationSent(earlier.getScheduledAt());
         earlier.markMissed();
         logRepository.save(earlier);
         MedicationLog latest = new MedicationLog(morning, LocalDateTime.of(2026, 12, 21, 8, 0));
+        latest.markNotificationSent(latest.getScheduledAt());
         latest.markMissed();
+        MedicationLog neverSent = new MedicationLog(evening, LocalDateTime.of(2026, 12, 21, 19, 0));
+        neverSent.markMissed();
+        logRepository.save(neverSent);
+        MedicationLog sendFailed = new MedicationLog(evening, LocalDateTime.of(2026, 12, 20, 19, 0));
+        sendFailed.markNotificationFailed(sendFailed.getScheduledAt(), "발송 실패");
+        sendFailed.markMissed();
+        logRepository.save(sendFailed);
         logRepository.save(latest);
 
         LocalDateTime since = LocalDateTime.of(2026, 12, 16, 0, 0);
 
-        long count = logRepository.countByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
-                MedicationLogStatus.MISSED, owner.getId(), since);
-        Optional<MedicationLog> first = logRepository
-                .findFirstByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqualOrderByScheduledAtDesc(
-                        MedicationLogStatus.MISSED, owner.getId(), since);
-
-        assertThat(count).isEqualTo(2);
-        assertThat(first).isPresent();
-        assertThat(first.get().getSchedule().getId()).isEqualTo(morning.getId());
+        assertThat(logRepository.findUnanswered(owner.getId(), since)).containsExactly(latest, earlier);
     }
 }

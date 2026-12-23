@@ -20,7 +20,7 @@ const schedule = {
 const recentLogs = [
   { id: 1, scheduledAt: at(0, '08:00'), respondedAt: null, status: 'PENDING', sendFailureReason: null },
   { id: 2, scheduledAt: at(-1, '08:00'), respondedAt: null, status: 'MISSED', sendFailureReason: null },
-  { id: 3, scheduledAt: at(-2, '08:00'), respondedAt: null, status: 'PENDING', sendFailureReason: '카카오 연결이 끊겨 보내지 못했어요' },
+  { id: 3, scheduledAt: at(-2, '08:00'), respondedAt: null, status: 'MISSED', sendFailureReason: '카카오 연결이 끊겨 보내지 못했어요' },
   { id: 4, scheduledAt: at(-3, '08:00'), respondedAt: at(-3, '08:12'), status: 'COMPLETED', sendFailureReason: null },
 ];
 let logs: unknown[] = recentLogs;

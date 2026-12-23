@@ -14,6 +14,8 @@ import java.time.LocalDateTime;
 @Service
 public class ReminderMessageService {
 
+    static final String NOT_LINKED_REASON = "카카오가 연동되지 않아 보내지 못했어요";
+
     private static final long TOKEN_EXPIRY_MARGIN_SECONDS = 60;
 
     private final KakaoOAuthClient kakaoOAuthClient;
@@ -37,9 +39,13 @@ public class ReminderMessageService {
         Parent parent = log.getSchedule().getParent();
 
         if (!parent.isKakaoLinked()) {
-            // Leave the log untouched (PENDING, unnotified) so it is retried on later ticks —
+            // Record why, but leave the log PENDING and unnotified so it is retried on later ticks —
             // the parent may link their Kakao account at any time. markMissedLogs() bounds how
             // long it can stay pending, so this cannot loop forever.
+            if (!NOT_LINKED_REASON.equals(log.getSendFailureReason())) {
+                log.markNotSentYet(NOT_LINKED_REASON);
+                logRepository.save(log);
+            }
             return;
         }
 

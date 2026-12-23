@@ -3,12 +3,14 @@ package com.chaenggyeodeurim.medication;
 import com.chaenggyeodeurim.auth.AuthInterceptor;
 import com.chaenggyeodeurim.common.OwnershipGuard;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,6 +27,7 @@ import java.util.NoSuchElementException;
 @RestController
 public class MedicationLogController {
 
+    private static final String CONFIRM_PAGE = loadPage("confirm.html");
     private static final String SUCCESS_PAGE = loadPage("success.html");
     private static final String INVALID_LINK_PAGE = loadPage("invalid-link.html");
     private static final String NOT_FOUND_PAGE = loadPage("not-found.html");
@@ -46,8 +49,14 @@ public class MedicationLogController {
         return logService.missedSummary(userId, LocalDateTime.now());
     }
 
+    /** 링크 미리보기 등으로 열리기만 해도 완료되지 않도록, 여는 것(GET)은 기록을 바꾸지 않는다. */
     @GetMapping(value = "/api/logs/{logId}/confirm", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> confirm(@PathVariable Long logId, @RequestParam String token) {
+        return htmlResponse(HttpStatus.OK, logService.isCompleted(logId, token) ? SUCCESS_PAGE : CONFIRM_PAGE);
+    }
+
+    @PostMapping(value = "/api/logs/{logId}/confirm", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> complete(@PathVariable Long logId, @RequestParam String token) {
         logService.markCompleted(logId, token);
         return htmlResponse(HttpStatus.OK, SUCCESS_PAGE);
     }
@@ -64,12 +73,13 @@ public class MedicationLogController {
 
     private static ResponseEntity<String> htmlResponse(HttpStatus status, String body) {
         return ResponseEntity.status(status)
+                .cacheControl(CacheControl.noStore())
                 .contentType(new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8))
                 .body(body);
     }
 
     /**
-     * 부모님이 카카오톡 버튼을 누른 뒤 보는 화면. 외부 파일·스크립트가 없는 단일 HTML이라
+     * 부모님이 카카오톡 버튼을 누른 뒤 보는 화면. 외부 파일이 없는 단일 HTML이라
      * 기동 시 한 번 읽어 그대로 응답한다 (디자인 원본: chaenggyeodream-handoff/parent-confirm).
      */
     private static String loadPage(String name) {

@@ -16,7 +16,10 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -47,6 +50,9 @@ public class MedicationSchedule {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** 등록하거나 다시 켠 시각(분 단위). 이보다 이른 예정은 보내지 않는다. 예전 스케줄은 null(제한 없음). */
+    private LocalDateTime activeFrom;
+
     protected MedicationSchedule() {
     }
 
@@ -76,6 +82,20 @@ public class MedicationSchedule {
 
     public Set<DayOfWeek> getDaysOfWeek() {
         return daysOfWeek;
+    }
+
+    public void startFrom(LocalDateTime from) {
+        this.activeFrom = from.truncatedTo(ChronoUnit.MINUTES);
+    }
+
+    public LocalDateTime getActiveFrom() {
+        return activeFrom;
+    }
+
+    /** 그 날짜에 보낼 알림이 있는지 (요일이 맞고, 등록하거나 켜기 전에 지나간 시각이 아님). */
+    public boolean isDueOn(LocalDate date) {
+        return getDaysOfWeek().contains(date.getDayOfWeek())
+                && (activeFrom == null || !date.atTime(reminderTime).isBefore(activeFrom));
     }
 
     public boolean isActive() {

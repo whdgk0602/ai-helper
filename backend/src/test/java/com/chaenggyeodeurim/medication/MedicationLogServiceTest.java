@@ -192,14 +192,12 @@ class MedicationLogServiceTest {
         MedicationSchedule latestSchedule = mock(MedicationSchedule.class);
         when(latestSchedule.getId()).thenReturn(42L);
         MedicationLog latest = new MedicationLog(latestSchedule, LocalDateTime.of(2026, 12, 21, 8, 0));
-        when(logRepository.countByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
-                MedicationLogStatus.MISSED, 1L, since)).thenReturn(3L);
-        when(logRepository.findFirstByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqualOrderByScheduledAtDesc(
-                MedicationLogStatus.MISSED, 1L, since)).thenReturn(Optional.of(latest));
+        MedicationLog earlier = new MedicationLog(mock(MedicationSchedule.class), LocalDateTime.of(2026, 12, 20, 8, 0));
+        when(logRepository.findUnanswered(1L, since)).thenReturn(List.of(latest, earlier));
 
         MissedLogsCountResponse summary = logService.missedSummary(1L, now);
 
-        assertThat(summary.count()).isEqualTo(3L);
+        assertThat(summary.count()).isEqualTo(2L);
         assertThat(summary.latestScheduleId()).isEqualTo(42L);
     }
 
@@ -207,10 +205,7 @@ class MedicationLogServiceTest {
     void missedSummary_withNoMissedLogs_hasNoLatestSchedule() {
         LocalDateTime now = LocalDateTime.of(2026, 12, 22, 9, 30);
         LocalDateTime since = LocalDateTime.of(2026, 12, 16, 0, 0);
-        when(logRepository.countByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
-                MedicationLogStatus.MISSED, 1L, since)).thenReturn(0L);
-        when(logRepository.findFirstByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqualOrderByScheduledAtDesc(
-                MedicationLogStatus.MISSED, 1L, since)).thenReturn(Optional.empty());
+        when(logRepository.findUnanswered(1L, since)).thenReturn(List.of());
 
         MissedLogsCountResponse summary = logService.missedSummary(1L, now);
 
@@ -224,16 +219,17 @@ class MedicationLogServiceTest {
         MedicationSchedule morning = scheduleWithId(1L);
         MedicationSchedule cold = scheduleWithId(2L);
         MedicationSchedule evening = scheduleWithId(3L);
-        when(evening.getDaysOfWeek()).thenReturn(Set.of(DayOfWeek.TUESDAY));
-        when(morning.getDaysOfWeek()).thenReturn(Set.of(DayOfWeek.TUESDAY));
+        when(evening.isDueOn(now.toLocalDate())).thenReturn(true);
+        when(morning.isDueOn(now.toLocalDate())).thenReturn(true);
         MedicationSchedule otherDay = mock(MedicationSchedule.class);
-        when(otherDay.getDaysOfWeek()).thenReturn(Set.of(DayOfWeek.FRIDAY));
+        when(otherDay.isDueOn(now.toLocalDate())).thenReturn(false);
 
         MedicationLog taken = new MedicationLog(morning, LocalDateTime.of(2026, 12, 22, 8, 0));
         taken.markCompleted(LocalDateTime.of(2026, 12, 22, 8, 5));
         // 오늘 발송에 실패한 뒤 꺼진 스케줄: 기록은 남아 있으므로 그대로 센다
         MedicationLog failed = new MedicationLog(cold, LocalDateTime.of(2026, 12, 22, 9, 0));
         failed.markNotificationFailed(LocalDateTime.of(2026, 12, 22, 9, 0), "카카오 연결 끊김");
+        failed.markMissed(); // 1시간이 지나 마감돼도 발송 실패로 센다
         when(logRepository.findBySchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
                 1L, LocalDateTime.of(2026, 12, 22, 0, 0))).thenReturn(List.of(taken, failed));
         when(scheduleRepository.findByActiveTrueAndParent_User_Id(1L)).thenReturn(List.of(morning, evening, otherDay));
@@ -249,5 +245,47 @@ class MedicationLogServiceTest {
         MedicationSchedule schedule = mock(MedicationSchedule.class);
         when(schedule.getId()).thenReturn(id);
         return schedule;
+    }
+
+    @Test
+    void markMissedLogs_givesAFullHourAfterALateSend() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 24, 9, 1);
+        MedicationLog sentLate = new MedicationLog(schedule(), LocalDateTime.of(2026, 8, 24, 8, 0));
+        sentLate.markNotificationSent(LocalDateTime.of(2026, 8, 24, 8, 50));
+        when(logRepository.findByStatusAndScheduledAtBefore(MedicationLogStatus.PENDING, now.minusHours(1)))
+                .thenReturn(List.of(sentLate));
+
+        assertThat(logService.markMissedLogs(now, Duration.ofHours(1))).isZero();
+        assertThat(sentLate.getStatus()).isEqualTo(MedicationLogStatus.PENDING);
+    }
+
+    @Test
+    void generatePendingLogsForDueSchedules_skipsTimesBeforeTheScheduleWasTurnedOn() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 24, 10, 0);
+        MedicationSchedule registeredLate = schedule();
+        registeredLate.startFrom(LocalDateTime.of(2026, 8, 24, 9, 59, 30));
+        when(scheduleRepository.findByActiveTrue()).thenReturn(List.of(registeredLate));
+
+        assertThat(logService.generatePendingLogsForDueSchedules(now)).isZero();
+        verify(logRepository, never()).save(any(MedicationLog.class));
+    }
+
+    @Test
+    void generatePendingLogsForDueSchedules_sendsWhenRegisteredWithinTheSameMinute() {
+        MedicationSchedule justInTime = schedule();
+        justInTime.startFrom(LocalDateTime.of(2026, 8, 24, 8, 0, 30));
+        when(scheduleRepository.findByActiveTrue()).thenReturn(List.of(justInTime));
+
+        assertThat(logService.generatePendingLogsForDueSchedules(LocalDateTime.of(2026, 8, 24, 8, 1))).isEqualTo(1);
+    }
+
+    @Test
+    void missedSummary_doesNotCountTodaysTimeThatPassedBeforeRegistration() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 24, 10, 0);
+        MedicationSchedule registeredLate = schedule();
+        registeredLate.startFrom(now);
+        when(scheduleRepository.findByActiveTrueAndParent_User_Id(1L)).thenReturn(List.of(registeredLate));
+
+        assertThat(logService.missedSummary(1L, now).todayTotal()).isZero();
     }
 }

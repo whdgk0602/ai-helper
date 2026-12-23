@@ -30,14 +30,24 @@ public class MedicationLogService {
         return logRepository.findByScheduleId(scheduleId);
     }
 
+    /** 확인 링크를 열었을 때 쓴다. 토큰만 확인하고 기록은 바꾸지 않는다. */
+    public boolean isCompleted(Long logId, String confirmToken) {
+        return findByToken(logId, confirmToken).getStatus() == MedicationLogStatus.COMPLETED;
+    }
+
     public void markCompleted(Long logId, String confirmToken) {
+        MedicationLog log = findByToken(logId, confirmToken);
+        log.markCompleted(LocalDateTime.now());
+        logRepository.save(log);
+    }
+
+    private MedicationLog findByToken(Long logId, String confirmToken) {
         MedicationLog log = logRepository.findById(logId)
                 .orElseThrow(() -> new NoSuchElementException("Log not found: " + logId));
         if (!log.getConfirmToken().equals(confirmToken)) {
             throw new InvalidConfirmTokenException("Confirm token mismatch for log: " + logId);
         }
-        log.markCompleted(LocalDateTime.now());
-        logRepository.save(log);
+        return log;
     }
 
     public List<MedicationLog> findPendingUnnotified() {
@@ -47,7 +57,7 @@ public class MedicationLogService {
     public int generatePendingLogsForDueSchedules(LocalDateTime now) {
         int created = 0;
         for (MedicationSchedule schedule : scheduleRepository.findByActiveTrue()) {
-            if (!schedule.getDaysOfWeek().contains(now.getDayOfWeek())) {
+            if (!schedule.isDueOn(now.toLocalDate())) {
                 continue;
             }
             LocalDateTime scheduledAtToday = LocalDateTime.of(now.toLocalDate(), schedule.getReminderTime());
@@ -70,13 +80,8 @@ public class MedicationLogService {
 
     public MissedLogsCountResponse missedSummary(Long userId, LocalDateTime now) {
         LocalDateTime since = now.toLocalDate().minusDays(MISSED_SUMMARY_DAYS - 1L).atStartOfDay();
-        long count = logRepository.countByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
-                MedicationLogStatus.MISSED, userId, since);
-        Long latestScheduleId = logRepository
-                .findFirstByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqualOrderByScheduledAtDesc(
-                        MedicationLogStatus.MISSED, userId, since)
-                .map(log -> log.getSchedule().getId())
-                .orElse(null);
+        List<MedicationLog> unanswered = logRepository.findUnanswered(userId, since);
+        Long latestScheduleId = unanswered.isEmpty() ? null : unanswered.get(0).getSchedule().getId();
 
         List<MedicationLog> todayLogs = logRepository.findBySchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
                 userId, now.toLocalDate().atStartOfDay());
@@ -84,22 +89,26 @@ public class MedicationLogService {
                 .map(log -> log.getSchedule().getId())
                 .collect(Collectors.toSet());
         long notYetLogged = scheduleRepository.findByActiveTrueAndParent_User_Id(userId).stream()
-                .filter(schedule -> schedule.getDaysOfWeek().contains(now.getDayOfWeek()))
+                .filter(schedule -> schedule.isDueOn(now.toLocalDate()))
                 .filter(schedule -> !loggedScheduleIds.contains(schedule.getId()))
                 .count();
         long completed = todayLogs.stream()
                 .filter(log -> log.getStatus() == MedicationLogStatus.COMPLETED)
                 .count();
         long failed = todayLogs.stream()
-                .filter(log -> log.getStatus() == MedicationLogStatus.PENDING && log.getSendFailureReason() != null)
+                .filter(MedicationLog::isUndelivered)
                 .count();
         return new MissedLogsCountResponse(
-                count, latestScheduleId, todayLogs.size() + notYetLogged, completed, failed);
+                unanswered.size(), latestScheduleId, todayLogs.size() + notYetLogged, completed, failed);
     }
 
     public int markMissedLogs(LocalDateTime now, Duration timeout) {
         LocalDateTime cutoff = now.minus(timeout);
-        List<MedicationLog> overdue = logRepository.findByStatusAndScheduledAtBefore(MedicationLogStatus.PENDING, cutoff);
+        // 서버가 늦게 깨어나 늦게 보낸 알림도 답할 시간을 온전히 준다
+        List<MedicationLog> overdue = logRepository
+                .findByStatusAndScheduledAtBefore(MedicationLogStatus.PENDING, cutoff).stream()
+                .filter(log -> log.getNotifiedAt() == null || log.getNotifiedAt().isBefore(cutoff))
+                .toList();
         overdue.forEach(MedicationLog::markMissed);
         logRepository.saveAll(overdue);
         return overdue.size();

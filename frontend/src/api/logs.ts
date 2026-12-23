@@ -18,11 +18,11 @@ export const STATUS_LABELS: Record<LogStatus, string> = {
   failed: '발송 실패',
 };
 
-/** 발송 실패는 별도 상태값이 아니라, 아직 PENDING인데 실패 사유가 남은 기록입니다. */
+/** 발송 실패는 별도 상태값이 아니라, 완료되지 않았고 실패 사유가 남은 기록입니다. 부모님의 미응답과 구분합니다. */
 export function resolveStatus(log: MedicationLog): LogStatus {
   if (log.status === 'COMPLETED') return 'taken';
-  if (log.status === 'MISSED') return 'missed';
-  return log.sendFailureReason ? 'failed' : 'pending';
+  if (log.sendFailureReason) return 'failed';
+  return log.status === 'MISSED' ? 'missed' : 'pending';
 }
 
 export interface MissedSummary {
