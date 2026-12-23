@@ -39,7 +39,7 @@ class KakaoMessageClientTest {
                 .andExpect(header("Authorization", "Bearer acc-1"))
                 .andRespond(withSuccess("{\"result_code\":0}", MediaType.APPLICATION_JSON));
 
-        client.sendReminder("acc-1", "혈압약", "http://localhost:8080/api/logs/1/confirm?token=abc");
+        client.sendReminder("acc-1", "혈압약 드실 시간이에요.", "http://localhost:8080/api/logs/1/confirm?token=abc");
 
         server.verify();
     }
@@ -53,7 +53,7 @@ class KakaoMessageClientTest {
         server.expect(requestTo("http://kakao-test.invalid/v2/api/talk/memo/default/send"))
                 .andRespond(withServerError());
 
-        assertThatThrownBy(() -> client.sendReminder("acc-1", "혈압약", "http://localhost:8080/api/logs/1/confirm?token=abc"))
+        assertThatThrownBy(() -> client.sendReminder("acc-1", "혈압약 드실 시간이에요.", "http://localhost:8080/api/logs/1/confirm?token=abc"))
                 .isInstanceOf(KakaoApiException.class);
     }
 
@@ -68,7 +68,7 @@ class KakaoMessageClientTest {
                 .andExpect(method(POST))
                 .andRespond(withSuccess("{\"result_code\":-1}", MediaType.APPLICATION_JSON));
 
-        assertThatThrownBy(() -> client.sendReminder("acc-1", "혈압약", "http://localhost:8080/api/logs/1/confirm?token=abc"))
+        assertThatThrownBy(() -> client.sendReminder("acc-1", "혈압약 드실 시간이에요.", "http://localhost:8080/api/logs/1/confirm?token=abc"))
                 .isInstanceOf(KakaoApiException.class)
                 .hasMessageContaining("result_code=-1");
 
@@ -114,7 +114,7 @@ class KakaoMessageClientTest {
                     assertThat(buttons).isNotNull();
                     assertThat(buttons.get(0).get("title").asText()).isEqualTo("약 먹었어요");
                     assertThat(templateObject.get("text").asText())
-                            .isEqualTo("혈압약 드실 시간이에요.\n약을 드신 다음, 아래 버튼을 한 번 눌러 주세요.");
+                            .isEqualTo("혈압약 드실 시간이에요.");
                     // 본문을 누르는 것만으로 복용 완료가 되지 않도록 본문 링크는 따로 구분한다
                     assertThat(templateObject.get("link").get("mobile_web_url").asText())
                             .isEqualTo("http://localhost:8080/api/logs/1/confirm?token=abc&from=message");
@@ -123,7 +123,7 @@ class KakaoMessageClientTest {
                 })
                 .andRespond(withSuccess("{\"result_code\":0}", MediaType.APPLICATION_JSON));
 
-        client.sendReminder("acc-1", "혈압약", "http://localhost:8080/api/logs/1/confirm?token=abc");
+        client.sendReminder("acc-1", "혈압약 드실 시간이에요.", "http://localhost:8080/api/logs/1/confirm?token=abc");
 
         server.verify();
     }

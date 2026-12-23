@@ -178,7 +178,7 @@ class MedicationLogServiceTest {
     @Test
     void findPendingUnnotified_delegatesToRepository() {
         MedicationLog log = new MedicationLog(schedule(), LocalDateTime.of(2026, 8, 24, 8, 0));
-        when(logRepository.findByStatusAndNotifiedAtIsNull(MedicationLogStatus.PENDING)).thenReturn(List.of(log));
+        when(logRepository.findByStatusAndNotifiedAtIsNullOrderById(MedicationLogStatus.PENDING)).thenReturn(List.of(log));
 
         List<MedicationLog> result = logService.findPendingUnnotified();
 

@@ -82,7 +82,7 @@ class MedicationLogRepositoryTest {
         logRepository.save(unnotified);
         logRepository.save(notified);
 
-        List<MedicationLog> result = logRepository.findByStatusAndNotifiedAtIsNull(MedicationLogStatus.PENDING);
+        List<MedicationLog> result = logRepository.findByStatusAndNotifiedAtIsNullOrderById(MedicationLogStatus.PENDING);
 
         assertThat(result).containsExactly(unnotified);
     }

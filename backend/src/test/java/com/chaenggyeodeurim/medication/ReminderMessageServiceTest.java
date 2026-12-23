@@ -19,6 +19,7 @@ import java.lang.reflect.Field;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -93,8 +94,8 @@ class ReminderMessageServiceTest {
         MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
         MedicationLog log = new MedicationLog(schedule, LocalDateTime.of(2026, 10, 24, 8, 0));
 
-        service().sendReminder(log);
-        service().sendReminder(log);
+        service().sendReminder(List.of(log));
+        service().sendReminder(List.of(log));
 
         // The log stays PENDING/unnotified so the next tick retries it once the parent links Kakao.
         assertThat(log.getNotifiedAt()).isNull();
@@ -108,9 +109,9 @@ class ReminderMessageServiceTest {
     void sendReminder_withValidToken_sendsAndMarksNotified() throws NoSuchFieldException, IllegalAccessException {
         MedicationLog log = logWithLinkedParent(LocalDateTime.now().plusYears(1));
 
-        service().sendReminder(log);
+        service().sendReminder(List.of(log));
 
-        verify(kakaoMessageClient).sendReminder("acc-1", "혈압약",
+        verify(kakaoMessageClient).sendReminder("acc-1", ReminderText.compose("자녀A", List.of("혈압약")),
                 "http://localhost:8080/api/logs/" + log.getId() + "/confirm?token=" + log.getConfirmToken());
         assertThat(log.getNotifiedAt()).isNotNull();
         assertThat(log.getSendFailureReason()).isNull();
@@ -122,9 +123,9 @@ class ReminderMessageServiceTest {
         MedicationLog log = logWithLinkedParent(LocalDateTime.of(2026, 8, 24, 8, 30));
         when(kakaoOAuthClient.refreshToken("ref-1")).thenReturn(new KakaoTokenResponse("acc-2", "ref-2", 3600));
 
-        service().sendReminder(log);
+        service().sendReminder(List.of(log));
 
-        verify(kakaoMessageClient).sendReminder("acc-2", "혈압약",
+        verify(kakaoMessageClient).sendReminder("acc-2", ReminderText.compose("자녀A", List.of("혈압약")),
                 "http://localhost:8080/api/logs/" + log.getId() + "/confirm?token=" + log.getConfirmToken());
         verify(parentRepository).save(log.getSchedule().getParent());
         assertThat(log.getSchedule().getParent().getKakaoAccessToken()).isEqualTo("acc-2");
@@ -139,7 +140,7 @@ class ReminderMessageServiceTest {
         doThrow(new KakaoApiException("일시적 오류"))
                 .when(kakaoMessageClient).sendReminder(anyString(), anyString(), anyString());
 
-        service().sendReminder(log);
+        service().sendReminder(List.of(log));
 
         verify(kakaoMessageClient, times(2)).sendReminder(anyString(), anyString(), anyString());
         assertThat(log.getSendFailureReason()).isEqualTo("일시적 오류");
@@ -153,7 +154,7 @@ class ReminderMessageServiceTest {
         MedicationLog log = logWithLinkedParent(LocalDateTime.now().plusSeconds(30));
         when(kakaoOAuthClient.refreshToken("ref-1")).thenReturn(new KakaoTokenResponse("acc-2", "ref-2", 3600));
 
-        service().sendReminder(log);
+        service().sendReminder(List.of(log));
 
         verify(kakaoOAuthClient).refreshToken("ref-1");
         verify(kakaoMessageClient).sendReminder(eq("acc-2"), anyString(), anyString());
@@ -166,7 +167,7 @@ class ReminderMessageServiceTest {
         // Kakao only returns a new refresh_token when the old one is near expiry.
         when(kakaoOAuthClient.refreshToken("ref-1")).thenReturn(new KakaoTokenResponse("acc-2", null, 3600));
 
-        service().sendReminder(log);
+        service().sendReminder(List.of(log));
 
         Parent parent = log.getSchedule().getParent();
         assertThat(parent.getKakaoAccessToken()).isEqualTo("acc-2");
@@ -181,7 +182,7 @@ class ReminderMessageServiceTest {
         doThrow(new KakaoApiException(longReason))
                 .when(kakaoMessageClient).sendReminder(anyString(), anyString(), anyString());
 
-        service().sendReminder(log);
+        service().sendReminder(List.of(log));
 
         assertThat(log.getSendFailureReason()).hasSize(500);
         assertThat(log.getSendFailureReason()).isEqualTo(longReason.substring(0, 500));
@@ -193,11 +194,39 @@ class ReminderMessageServiceTest {
         doThrow(new KakaoApiException("토큰 갱신 실패"))
                 .when(kakaoOAuthClient).refreshToken("ref-1");
 
-        service().sendReminder(log);
+        service().sendReminder(List.of(log));
 
         assertThat(log.getSendFailureReason()).isEqualTo("토큰 갱신 실패");
         assertThat(log.getNotifiedAt()).isNotNull();
         verify(kakaoMessageClient, never()).sendReminder(anyString(), anyString(), anyString());
         verify(logRepository).save(log);
+    }
+
+    @Test
+    void sendReminder_withSeveralMeds_sendsOneMessageAndSharesTheSendTime() throws NoSuchFieldException, IllegalAccessException {
+        MedicationLog first = logWithLinkedParent(LocalDateTime.now().plusYears(1));
+        MedicationLog second = new MedicationLog(new MedicationSchedule(first.getSchedule().getParent(), "당뇨약",
+                LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)), first.getScheduledAt());
+
+        service().sendReminder(List.of(first, second));
+
+        verify(kakaoMessageClient, times(1)).sendReminder("acc-1",
+                ReminderText.compose("자녀A", List.of("혈압약", "당뇨약")),
+                "http://localhost:8080/api/logs/" + first.getId() + "/confirm?token=" + first.getConfirmToken());
+        assertThat(first.getNotifiedAt()).isNotNull().isEqualTo(second.getNotifiedAt());
+        verify(logRepository).save(first);
+        verify(logRepository).save(second);
+    }
+
+    @Test
+    void sendReminder_whenGroupedSendFails_marksEveryMedFailed() throws NoSuchFieldException, IllegalAccessException {
+        MedicationLog first = logWithLinkedParent(LocalDateTime.now().plusYears(1));
+        MedicationLog second = new MedicationLog(first.getSchedule(), first.getScheduledAt());
+        doThrow(new KakaoApiException("일시적 오류"))
+                .when(kakaoMessageClient).sendReminder(anyString(), anyString(), anyString());
+
+        service().sendReminder(List.of(first, second));
+
+        assertThat(List.of(first, second)).allMatch(MedicationLog::isUndelivered);
     }
 }

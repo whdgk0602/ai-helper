@@ -73,10 +73,10 @@ class ReminderMessageServiceRealRepositoryTest {
                 .findFirst()
                 .orElseThrow();
 
-        reminderMessageService.sendReminder(log);
+        reminderMessageService.sendReminder(List.of(log));
 
         // Reaching the client at all proves getSchedule()/getParent()/getMedName() resolved.
-        verify(kakaoMessageClient).sendReminder(eq("acc-real-1"), eq("혈압약"), anyString());
+        verify(kakaoMessageClient).sendReminder(eq("acc-real-1"), eq(ReminderText.compose("자녀A", List.of("혈압약"))), anyString());
 
         MedicationLog reloaded = logRepository.findById(saved.getId()).orElseThrow();
         assertThat(reloaded.getNotifiedAt()).isNotNull();

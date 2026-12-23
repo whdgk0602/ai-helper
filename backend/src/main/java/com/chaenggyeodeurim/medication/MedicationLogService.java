@@ -31,14 +31,29 @@ public class MedicationLogService {
     }
 
     /** 확인 링크를 열었을 때 쓴다. 토큰만 확인하고 기록은 바꾸지 않는다. */
-    public boolean isCompleted(Long logId, String confirmToken) {
-        return findByToken(logId, confirmToken).getStatus() == MedicationLogStatus.COMPLETED;
+    @Transactional(readOnly = true)
+    public ConfirmationView viewConfirmation(Long logId, String confirmToken) {
+        return ConfirmationView.from(findSameMessage(findByToken(logId, confirmToken)));
     }
 
-    public void markCompleted(Long logId, String confirmToken) {
-        MedicationLog log = findByToken(logId, confirmToken);
-        log.markCompleted(LocalDateTime.now());
-        logRepository.save(log);
+    /** 한 메시지로 보낸 약을 모두 완료한다. 부모님은 버튼을 한 번만 누른다. */
+    @Transactional
+    public ConfirmationView markCompleted(Long logId, String confirmToken) {
+        List<MedicationLog> logs = findSameMessage(findByToken(logId, confirmToken));
+        LocalDateTime respondedAt = LocalDateTime.now();
+        for (MedicationLog log : logs) {
+            log.markCompleted(respondedAt);
+            logRepository.save(log);
+        }
+        return ConfirmationView.from(logs);
+    }
+
+    private List<MedicationLog> findSameMessage(MedicationLog log) {
+        if (log.getNotifiedAt() == null) {
+            return List.of(log);
+        }
+        return logRepository.findBySchedule_Parent_IdAndScheduledAtAndNotifiedAtOrderById(
+                log.getSchedule().getParent().getId(), log.getScheduledAt(), log.getNotifiedAt());
     }
 
     private MedicationLog findByToken(Long logId, String confirmToken) {
@@ -51,7 +66,7 @@ public class MedicationLogService {
     }
 
     public List<MedicationLog> findPendingUnnotified() {
-        return logRepository.findByStatusAndNotifiedAtIsNull(MedicationLogStatus.PENDING);
+        return logRepository.findByStatusAndNotifiedAtIsNullOrderById(MedicationLogStatus.PENDING);
     }
 
     public int generatePendingLogsForDueSchedules(LocalDateTime now) {

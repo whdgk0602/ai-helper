@@ -18,11 +18,11 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
 
     /**
      * Callers (the reminder scheduler) consume these logs outside any transaction, so the
-     * schedule and its parent must be initialized by the query itself — otherwise touching
+     * schedule, its parent and the child must be initialized by the query itself — otherwise touching
      * them on the detached entity throws LazyInitializationException (open-in-view is off).
      */
-    @EntityGraph(attributePaths = {"schedule", "schedule.parent"})
-    List<MedicationLog> findByStatusAndNotifiedAtIsNull(MedicationLogStatus status);
+    @EntityGraph(attributePaths = {"schedule", "schedule.parent", "schedule.parent.user"})
+    List<MedicationLog> findByStatusAndNotifiedAtIsNullOrderById(MedicationLogStatus status);
 
     /** 알림이 실제로 나갔는데 답이 없는 기록만, 최근 것부터. 보내지 못한 기록은 미응답이 아니다. */
     @Query("""
@@ -36,6 +36,11 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
 
     @EntityGraph(attributePaths = {"schedule"})
     List<MedicationLog> findBySchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(Long userId, LocalDateTime since);
+
+    /** 한 메시지로 함께 보낸 기록들. 묶음은 발송 시각(notifiedAt)까지 같다. */
+    @EntityGraph(attributePaths = {"schedule"})
+    List<MedicationLog> findBySchedule_Parent_IdAndScheduledAtAndNotifiedAtOrderById(
+            Long parentId, LocalDateTime scheduledAt, LocalDateTime notifiedAt);
 
     void deleteByScheduleId(Long scheduleId);
 }

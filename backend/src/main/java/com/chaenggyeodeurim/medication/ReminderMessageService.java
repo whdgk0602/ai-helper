@@ -10,6 +10,7 @@ import com.chaenggyeodeurim.parent.ParentRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 public class ReminderMessageService {
@@ -34,46 +35,55 @@ public class ReminderMessageService {
         this.logRepository = logRepository;
     }
 
-    public void sendReminder(MedicationLog log) {
+    /**
+     * 같은 부모님, 같은 예정 시각의 기록들을 메시지 하나로 보낸다. 모두 같은 발송 시각을 남기며,
+     * 확인 버튼을 눌렀을 때 함께 완료할 묶음을 이 값으로 찾는다.
+     */
+    public void sendReminder(List<MedicationLog> logs) {
         LocalDateTime now = LocalDateTime.now();
-        Parent parent = log.getSchedule().getParent();
+        MedicationLog first = logs.get(0);
+        Parent parent = first.getSchedule().getParent();
 
         if (!parent.isKakaoLinked()) {
-            // Record why, but leave the log PENDING and unnotified so it is retried on later ticks —
+            // Record why, but leave the logs PENDING and unnotified so they are retried on later ticks —
             // the parent may link their Kakao account at any time. markMissedLogs() bounds how
-            // long it can stay pending, so this cannot loop forever.
-            if (!NOT_LINKED_REASON.equals(log.getSendFailureReason())) {
-                log.markNotSentYet(NOT_LINKED_REASON);
-                logRepository.save(log);
+            // long they can stay pending, so this cannot loop forever.
+            for (MedicationLog log : logs) {
+                if (!NOT_LINKED_REASON.equals(log.getSendFailureReason())) {
+                    log.markNotSentYet(NOT_LINKED_REASON);
+                    logRepository.save(log);
+                }
             }
             return;
         }
 
-        String accessToken;
+        String confirmUrl = kakaoProperties.getConfirmBaseUrl() + "/api/logs/" + first.getId() + "/confirm?token=" + first.getConfirmToken();
+        String text = ReminderText.compose(parent.getUser().getName(),
+                logs.stream().map(log -> log.getSchedule().getMedName()).toList());
+
+        String failureReason = null;
         try {
-            accessToken = ensureValidAccessToken(parent, now);
-        } catch (KakaoApiException tokenFailure) {
-            log.markNotificationFailed(now, tokenFailure.getMessage());
-            logRepository.save(log);
-            return;
+            sendWithOneRetry(ensureValidAccessToken(parent, now), text, confirmUrl);
+        } catch (KakaoApiException failure) {
+            failureReason = failure.getMessage();
         }
 
-        String confirmUrl = kakaoProperties.getConfirmBaseUrl() + "/api/logs/" + log.getId() + "/confirm?token=" + log.getConfirmToken();
-        String medName = log.getSchedule().getMedName();
-
-        try {
-            kakaoMessageClient.sendReminder(accessToken, medName, confirmUrl);
-            log.markNotificationSent(now);
-        } catch (KakaoApiException firstFailure) {
-            try {
-                kakaoMessageClient.sendReminder(accessToken, medName, confirmUrl);
+        for (MedicationLog log : logs) {
+            if (failureReason == null) {
                 log.markNotificationSent(now);
-            } catch (KakaoApiException secondFailure) {
-                log.markNotificationFailed(now, secondFailure.getMessage());
+            } else {
+                log.markNotificationFailed(now, failureReason);
             }
+            logRepository.save(log);
         }
+    }
 
-        logRepository.save(log);
+    private void sendWithOneRetry(String accessToken, String text, String confirmUrl) {
+        try {
+            kakaoMessageClient.sendReminder(accessToken, text, confirmUrl);
+        } catch (KakaoApiException firstFailure) {
+            kakaoMessageClient.sendReminder(accessToken, text, confirmUrl);
+        }
     }
 
     private String ensureValidAccessToken(Parent parent, LocalDateTime now) {

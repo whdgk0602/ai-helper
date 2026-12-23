@@ -15,13 +15,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.web.util.HtmlUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 
 @RestController
@@ -52,13 +55,13 @@ public class MedicationLogController {
     /** 링크 미리보기 등으로 열리기만 해도 완료되지 않도록, 여는 것(GET)은 기록을 바꾸지 않는다. */
     @GetMapping(value = "/api/logs/{logId}/confirm", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> confirm(@PathVariable Long logId, @RequestParam String token) {
-        return htmlResponse(HttpStatus.OK, logService.isCompleted(logId, token) ? SUCCESS_PAGE : CONFIRM_PAGE);
+        ConfirmationView view = logService.viewConfirmation(logId, token);
+        return htmlResponse(HttpStatus.OK, render(view.completed() ? SUCCESS_PAGE : CONFIRM_PAGE, view));
     }
 
     @PostMapping(value = "/api/logs/{logId}/confirm", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> complete(@PathVariable Long logId, @RequestParam String token) {
-        logService.markCompleted(logId, token);
-        return htmlResponse(HttpStatus.OK, SUCCESS_PAGE);
+        return htmlResponse(HttpStatus.OK, render(SUCCESS_PAGE, logService.markCompleted(logId, token)));
     }
 
     @ExceptionHandler(InvalidConfirmTokenException.class)
@@ -71,6 +74,13 @@ public class MedicationLogController {
         return htmlResponse(HttpStatus.NOT_FOUND, NOT_FOUND_PAGE);
     }
 
+    private static String render(String page, ConfirmationView view) {
+        String pattern = view.scheduledAt().getMinute() == 0 ? "M월 d일 a h시" : "M월 d일 a h시 m분";
+        return page
+                .replace("{{time}}", view.scheduledAt().format(DateTimeFormatter.ofPattern(pattern, Locale.KOREAN)))
+                .replace("{{meds}}", HtmlUtils.htmlEscape(String.join(", ", view.medNames())));
+    }
+
     private static ResponseEntity<String> htmlResponse(HttpStatus status, String body) {
         return ResponseEntity.status(status)
                 .cacheControl(CacheControl.noStore())
@@ -80,7 +90,7 @@ public class MedicationLogController {
 
     /**
      * 부모님이 카카오톡 버튼을 누른 뒤 보는 화면. 외부 파일이 없는 단일 HTML이라
-     * 기동 시 한 번 읽어 그대로 응답한다 (디자인 원본: chaenggyeodream-handoff/parent-confirm).
+     * 기동 시 한 번 읽어 두고 약 이름과 시각만 채워 응답한다 (디자인 원본: chaenggyeodream-handoff/parent-confirm).
      */
     private static String loadPage(String name) {
         try (InputStream in = new ClassPathResource("confirm-pages/" + name).getInputStream()) {

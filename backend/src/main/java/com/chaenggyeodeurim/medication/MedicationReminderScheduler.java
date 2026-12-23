@@ -7,6 +7,10 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Component
 public class MedicationReminderScheduler {
@@ -27,12 +31,22 @@ public class MedicationReminderScheduler {
         LocalDateTime now = LocalDateTime.now();
         logService.generatePendingLogsForDueSchedules(now);
         logService.markMissedLogs(now, MISSED_TIMEOUT);
-        for (MedicationLog pendingLog : logService.findPendingUnnotified()) {
+        for (List<MedicationLog> sameMessage : groupByParentAndTime(logService.findPendingUnnotified())) {
             try {
-                reminderMessageService.sendReminder(pendingLog);
+                reminderMessageService.sendReminder(sameMessage);
             } catch (Exception e) {
-                log.error("Failed to send reminder for log {}: {}", pendingLog.getId(), e.getMessage(), e);
+                log.error("Failed to send reminder for logs {}: {}",
+                        sameMessage.stream().map(MedicationLog::getId).toList(), e.getMessage(), e);
             }
         }
+    }
+
+    private record MessageKey(Long parentId, LocalDateTime scheduledAt) {
+    }
+
+    private static Collection<List<MedicationLog>> groupByParentAndTime(List<MedicationLog> logs) {
+        return logs.stream().collect(Collectors.groupingBy(
+                pending -> new MessageKey(pending.getSchedule().getParent().getId(), pending.getScheduledAt()),
+                LinkedHashMap::new, Collectors.toList())).values();
     }
 }

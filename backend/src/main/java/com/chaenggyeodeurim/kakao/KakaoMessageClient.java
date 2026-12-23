@@ -26,12 +26,12 @@ public class KakaoMessageClient {
         this.objectMapper = new ObjectMapper();
     }
 
-    public void sendReminder(String accessToken, String medName, String confirmUrl) {
+    public void sendReminder(String accessToken, String text, String confirmUrl) {
         String templateObjectJson;
         try {
             ObjectNode templateObject = objectMapper.createObjectNode();
             templateObject.put("object_type", "text");
-            templateObject.put("text", medName + " 드실 시간이에요.\n약을 드신 다음, 아래 버튼을 한 번 눌러 주세요.");
+            templateObject.put("text", text);
             // 본문을 누르면 자동 완료 없이 버튼이 있는 화면만 연다 (confirm.html 참고)
             String bodyUrl = confirmUrl + "&from=message";
             ObjectNode link = templateObject.putObject("link");

@@ -249,4 +249,43 @@ class MedicationLogControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].sendFailureReason").value("제시간에 알림을 보내지 못했어요"));
     }
+
+    @Test
+    void confirmPost_completesEveryMedSentInTheSameMessage() throws Exception {
+        User user = userRepository.save(new User("kakao-log-ctrl-12", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", null, null));
+        LocalDateTime eight = LocalDateTime.of(2026, 8, 24, 8, 0);
+        LocalDateTime sentAt = eight.plusSeconds(1);
+        MedicationLog first = sentLog(parent, "혈압약", eight, sentAt);
+        MedicationLog sameMessage = sentLog(parent, "<b>당뇨약", eight, sentAt);
+        MedicationLog otherMessage = sentLog(parent, "영양제", eight, sentAt.plusSeconds(1));
+        Parent father = parentRepository.save(new Parent(user, "아빠", null, null));
+        MedicationLog otherParent = sentLog(father, "관절약", eight, sentAt);
+
+        mockMvc.perform(get("/api/logs/" + first.getId() + "/confirm").param("token", first.getConfirmToken()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("혈압약, &lt;b&gt;당뇨약")));
+
+        mockMvc.perform(post("/api/logs/" + first.getId() + "/confirm").param("token", first.getConfirmToken()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("혈압약, &lt;b&gt;당뇨약")))
+                .andExpect(content().string(containsString("8월 24일 오전 8시")));
+
+        assertThat(statusOf(first)).isEqualTo(MedicationLogStatus.COMPLETED);
+        assertThat(statusOf(sameMessage)).isEqualTo(MedicationLogStatus.COMPLETED);
+        assertThat(statusOf(otherMessage)).isEqualTo(MedicationLogStatus.PENDING);
+        assertThat(statusOf(otherParent)).isEqualTo(MedicationLogStatus.PENDING);
+    }
+
+    private MedicationLog sentLog(Parent parent, String medName, LocalDateTime at, LocalDateTime sentAt) {
+        MedicationSchedule schedule = scheduleRepository.save(
+                new MedicationSchedule(parent, medName, at.toLocalTime(), Set.of(DayOfWeek.MONDAY)));
+        MedicationLog log = new MedicationLog(schedule, at);
+        log.markNotificationSent(sentAt);
+        return logRepository.save(log);
+    }
+
+    private MedicationLogStatus statusOf(MedicationLog log) {
+        return logRepository.findById(log.getId()).orElseThrow().getStatus();
+    }
 }
