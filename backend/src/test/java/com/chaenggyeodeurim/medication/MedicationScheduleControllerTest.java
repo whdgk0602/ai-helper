@@ -53,7 +53,7 @@ class MedicationScheduleControllerTest {
     @Test
     void createListToggleAndDeleteSchedule() throws Exception {
         User user = userRepository.save(new User("kakao-sched-test", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-1", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "010-0000-0000"));
         String token = tokenService.issue(user.getId());
 
         ScheduleRegisterRequest request = new ScheduleRegisterRequest("혈압약", "08:00", List.of("MONDAY", "WEDNESDAY"));
@@ -90,7 +90,7 @@ class MedicationScheduleControllerTest {
     @Test
     void setActive_withEmptyBodyReturnsBadRequest() throws Exception {
         User user = userRepository.save(new User("kakao-sched-badbody-test", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-badbody", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "010-0000-0000"));
         String token = tokenService.issue(user.getId());
 
         ScheduleRegisterRequest request = new ScheduleRegisterRequest("혈압약", "08:00", List.of("MONDAY"));
@@ -114,7 +114,7 @@ class MedicationScheduleControllerTest {
     @Test
     void deleteSchedule_withExistingLogsCascadesInsteadOfThrowing() throws Exception {
         User user = userRepository.save(new User("kakao-sched-cascade-test", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-cascade", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "010-0000-0000"));
         String token = tokenService.issue(user.getId());
 
         ScheduleRegisterRequest request = new ScheduleRegisterRequest("혈압약", "08:00", List.of("MONDAY"));
@@ -140,7 +140,7 @@ class MedicationScheduleControllerTest {
     @Test
     void createSchedule_asDifferentUser_returnsForbidden() throws Exception {
         User owner = userRepository.save(new User("kakao-sched-owner", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-sched-owner", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "010-0000-0000"));
         String otherUsersToken = tokenService.issue(owner.getId() + 999);
 
         ScheduleRegisterRequest request = new ScheduleRegisterRequest("혈압약", "08:00", List.of("MONDAY"));
@@ -155,7 +155,7 @@ class MedicationScheduleControllerTest {
     @Test
     void listSchedules_asDifferentUser_returnsForbidden() throws Exception {
         User owner = userRepository.save(new User("kakao-sched-owner-2", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-sched-owner-2", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "010-0000-0000"));
         String otherUsersToken = tokenService.issue(owner.getId() + 999);
 
         mockMvc.perform(get("/api/parents/" + parent.getId() + "/schedules")
@@ -166,7 +166,7 @@ class MedicationScheduleControllerTest {
     @Test
     void setActive_asDifferentUser_returnsForbidden() throws Exception {
         User owner = userRepository.save(new User("kakao-sched-owner-3", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-sched-owner-3", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "010-0000-0000"));
         MedicationSchedule schedule = scheduleRepository.save(
                 new MedicationSchedule(parent, "혈압약", java.time.LocalTime.of(8, 0), Set.of(java.time.DayOfWeek.MONDAY)));
         String otherUsersToken = tokenService.issue(owner.getId() + 999);
@@ -181,7 +181,7 @@ class MedicationScheduleControllerTest {
     @Test
     void deleteSchedule_asDifferentUser_returnsForbidden() throws Exception {
         User owner = userRepository.save(new User("kakao-sched-owner-4", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-sched-owner-4", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "010-0000-0000"));
         MedicationSchedule schedule = scheduleRepository.save(
                 new MedicationSchedule(parent, "혈압약", java.time.LocalTime.of(8, 0), Set.of(java.time.DayOfWeek.MONDAY)));
         String otherUsersToken = tokenService.issue(owner.getId() + 999);
@@ -194,7 +194,7 @@ class MedicationScheduleControllerTest {
     @Test
     void getSchedule_returnsScheduleWithParentName() throws Exception {
         User user = userRepository.save(new User("kakao-sched-get", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "김영숙", "kakao-test-get", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(user, "김영숙", "010-0000-0000"));
         MedicationSchedule schedule = scheduleRepository.save(new MedicationSchedule(
                 parent, "혈압약", java.time.LocalTime.of(8, 0), Set.of(java.time.DayOfWeek.MONDAY)));
         String token = tokenService.issue(user.getId());
@@ -214,7 +214,7 @@ class MedicationScheduleControllerTest {
     @Test
     void getSchedule_asDifferentUser_returnsForbidden() throws Exception {
         User owner = userRepository.save(new User("kakao-sched-get-owner", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-get-2", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "010-0000-0000"));
         MedicationSchedule schedule = scheduleRepository.save(new MedicationSchedule(
                 parent, "혈압약", java.time.LocalTime.of(8, 0), Set.of(java.time.DayOfWeek.MONDAY)));
         String otherUsersToken = tokenService.issue(owner.getId() + 999);
@@ -236,7 +236,7 @@ class MedicationScheduleControllerTest {
 
     private MedicationSchedule saved(String kakaoId) {
         User owner = userRepository.save(new User(kakaoId, "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(owner, "엄마", null, null));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", null));
         return scheduleRepository.save(new MedicationSchedule(
                 parent, "혈압약", java.time.LocalTime.of(8, 0), Set.of(java.time.DayOfWeek.MONDAY)));
     }

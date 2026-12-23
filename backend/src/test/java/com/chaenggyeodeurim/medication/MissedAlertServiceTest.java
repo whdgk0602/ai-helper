@@ -54,7 +54,7 @@ class MissedAlertServiceTest {
     }
 
     private MedicationLog log(String medName) {
-        Parent parent = new Parent(child, "김영숙", null, null);
+        Parent parent = new Parent(child, "김영숙", null);
         return new MedicationLog(
                 new MedicationSchedule(parent, medName, EIGHT.toLocalTime(), Set.of(DayOfWeek.WEDNESDAY)), EIGHT);
     }

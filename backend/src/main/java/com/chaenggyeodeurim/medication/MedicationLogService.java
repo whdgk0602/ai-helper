@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -135,6 +136,29 @@ public class MedicationLogService {
                 .filter(log -> log.getStatus() == MedicationLogStatus.MISSED && !log.isUndelivered())
                 .count();
         return new ParentTodayResponse(parentId, logs.size() + upcoming, completed, missed, failed);
+    }
+
+    static final int RESPONSE_RATE_DAYS = 30;
+
+    private record MessageKey(Long parentId, LocalDateTime scheduledAt, LocalDateTime notifiedAt) {
+        static MessageKey of(MedicationLog log) {
+            return new MessageKey(log.getSchedule().getParent().getId(), log.getScheduledAt(), log.getNotifiedAt());
+        }
+    }
+
+    /** 부모님별 응답률. 약 여러 개를 묶어 보낸 메시지는 한 번으로 센다. */
+    public List<ResponseRateResponse> responseRates(Long userId, LocalDateTime now) {
+        LocalDateTime since = now.toLocalDate().minusDays(RESPONSE_RATE_DAYS - 1L).atStartOfDay();
+        Map<MessageKey, Boolean> answeredByMessage = logRepository.findDeliveredAndSettled(userId, since).stream()
+                .collect(Collectors.toMap(MessageKey::of,
+                        log -> log.getStatus() == MedicationLogStatus.COMPLETED, Boolean::logicalOr));
+        Map<Long, List<Boolean>> byParent = answeredByMessage.entrySet().stream()
+                .collect(Collectors.groupingBy(entry -> entry.getKey().parentId(), TreeMap::new,
+                        Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+        return byParent.entrySet().stream()
+                .map(entry -> new ResponseRateResponse(entry.getKey(), entry.getValue().size(),
+                        entry.getValue().stream().filter(answered -> answered).count()))
+                .toList();
     }
 
     /** 새로 마감한 기록을 돌려준다. 보내지 못한 채 마감된 기록도 들어 있다. */

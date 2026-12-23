@@ -59,7 +59,7 @@ class ReminderMessageServiceRealRepositoryTest {
         LocalDateTime scheduledAt = LocalDateTime.of(2026, 8, 24, 8, 0);
 
         User user = userRepository.save(new User("kakao-reminder-real", "자녀A", "reminder@example.com"));
-        Parent parent = new Parent(user, "엄마", "kakao-test-reminder", "010-4444-5555");
+        Parent parent = new Parent(user, "엄마", "010-4444-5555");
         parent.updateKakaoTokens("acc-real-1", "ref-real-1", LocalDateTime.now().plusYears(1));
         parent = parentRepository.save(parent);
         MedicationSchedule schedule = scheduleRepository.save(

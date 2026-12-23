@@ -75,6 +75,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .item__time { font-weight: 700; }
 .item__time + span { color: var(--color-ink-muted); }
 .item__phone { align-self: flex-start; text-underline-offset: 3px; }
+.item__rate { margin: -6px 0 0; font-size: 15px; color: var(--color-ink-muted); word-break: keep-all; }
 .item__today { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; color: var(--color-ink-muted); }
 .item__today[data-status="taken"] { color: var(--color-brand-deep); }
 .item__today[data-status="missed"] { color: var(--color-missed); }

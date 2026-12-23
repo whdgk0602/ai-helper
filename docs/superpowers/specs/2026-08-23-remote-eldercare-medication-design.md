@@ -67,7 +67,7 @@ User (자녀)
 └─ Parent 1:N
 
 Parent (부모님)
-├─ id, userId(FK), name, kakaoTestUserId(연동용), phone
+├─ id, userId(FK), name, phone, 카카오 토큰(연동 후)
 └─ MedicationSchedule 1:N
 
 MedicationSchedule (복약 스케줄)

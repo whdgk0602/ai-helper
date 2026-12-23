@@ -43,7 +43,7 @@ class MedicationScheduleServiceTest {
     void createSchedule_savesScheduleLinkedToParent() {
         User user = mock(User.class);
         when(user.getId()).thenReturn(1L);
-        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
+        Parent parent = new Parent(user, "엄마", "010-0000-0000");
         when(parentRepository.findById(1L)).thenReturn(Optional.of(parent));
         when(scheduleRepository.save(any(MedicationSchedule.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -57,7 +57,7 @@ class MedicationScheduleServiceTest {
     void listSchedules_delegatesToRepository() {
         User user = mock(User.class);
         when(user.getId()).thenReturn(1L);
-        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
+        Parent parent = new Parent(user, "엄마", "010-0000-0000");
         MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
         when(parentRepository.findById(1L)).thenReturn(Optional.of(parent));
         when(scheduleRepository.findByParentId(1L)).thenReturn(List.of(schedule));
@@ -71,7 +71,7 @@ class MedicationScheduleServiceTest {
     void setActive_updatesAndSavesSchedule() {
         User user = mock(User.class);
         when(user.getId()).thenReturn(1L);
-        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
+        Parent parent = new Parent(user, "엄마", "010-0000-0000");
         MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
         when(scheduleRepository.findById(1L)).thenReturn(Optional.of(schedule));
 
@@ -85,7 +85,7 @@ class MedicationScheduleServiceTest {
     void deleteSchedule_delegatesToRepository() {
         User user = mock(User.class);
         when(user.getId()).thenReturn(1L);
-        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
+        Parent parent = new Parent(user, "엄마", "010-0000-0000");
         MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
         when(scheduleRepository.findById(9L)).thenReturn(Optional.of(schedule));
 
@@ -100,7 +100,7 @@ class MedicationScheduleServiceTest {
     void createSchedule_startsFromNow() {
         User user = mock(User.class);
         when(user.getId()).thenReturn(1L);
-        when(parentRepository.findById(1L)).thenReturn(Optional.of(new Parent(user, "엄마", null, null)));
+        when(parentRepository.findById(1L)).thenReturn(Optional.of(new Parent(user, "엄마", null)));
         when(scheduleRepository.save(any(MedicationSchedule.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         MedicationSchedule result = scheduleService.createSchedule(1L, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY), 1L);
@@ -113,7 +113,7 @@ class MedicationScheduleServiceTest {
         User user = mock(User.class);
         when(user.getId()).thenReturn(1L);
         MedicationSchedule schedule = new MedicationSchedule(
-                new Parent(user, "엄마", null, null), "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+                new Parent(user, "엄마", null), "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
         when(scheduleRepository.findById(1L)).thenReturn(Optional.of(schedule));
 
         scheduleService.setActive(1L, true, 1L);
@@ -128,7 +128,7 @@ class MedicationScheduleServiceTest {
         User user = mock(User.class);
         when(user.getId()).thenReturn(1L);
         MedicationSchedule schedule = new MedicationSchedule(
-                new Parent(user, "엄마", null, null), "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+                new Parent(user, "엄마", null), "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
         when(scheduleRepository.findById(1L)).thenReturn(Optional.of(schedule));
         return schedule;
     }

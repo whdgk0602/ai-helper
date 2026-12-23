@@ -59,7 +59,7 @@ class ParentLinkControllerTest {
     @BeforeEach
     void setUp() {
         child = userRepository.save(new User("child-" + UUID.randomUUID(), "박지훈", null));
-        parent = parentRepository.save(new Parent(child, "김영숙", null, null));
+        parent = parentRepository.save(new Parent(child, "김영숙", null));
     }
 
     @Test

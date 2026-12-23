@@ -55,7 +55,7 @@ class MedicationLogControllerTest {
     @Test
     void listLogs_thenConfirmWithValidToken_updatesStatus() throws Exception {
         User user = userRepository.save(new User("kakao-log-ctrl", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-1", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "010-0000-0000"));
         MedicationSchedule schedule = scheduleRepository.save(
                 new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
         MedicationLog log = logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0)));
@@ -86,7 +86,7 @@ class MedicationLogControllerTest {
     @Test
     void confirmWithWrongToken_returnsForbiddenAndDoesNotChangeStatus() throws Exception {
         User user = userRepository.save(new User("kakao-log-ctrl-2", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-2", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "010-0000-0000"));
         MedicationSchedule schedule = scheduleRepository.save(
                 new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
         MedicationLog log = logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0)));
@@ -105,7 +105,7 @@ class MedicationLogControllerTest {
     @Test
     void missedLogsCount_returnsCountOfMissedLogsForUser() throws Exception {
         User user = userRepository.save(new User("kakao-log-ctrl-3", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-3", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "010-0000-0000"));
         MedicationSchedule schedule = scheduleRepository.save(
                 new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
         MedicationSchedule otherSchedule = scheduleRepository.save(
@@ -148,7 +148,7 @@ class MedicationLogControllerTest {
     @Test
     void missedLogsCount_includesTodaysProgress() throws Exception {
         User user = userRepository.save(new User("kakao-log-ctrl-7", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-7", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "010-0000-0000"));
         MedicationSchedule taken = scheduleRepository.save(
                 new MedicationSchedule(parent, "혈압약", LocalTime.of(0, 0), Set.of(DayOfWeek.values())));
         scheduleRepository.save(
@@ -185,7 +185,7 @@ class MedicationLogControllerTest {
     @Test
     void listLogs_asDifferentUser_returnsForbidden() throws Exception {
         User user = userRepository.save(new User("kakao-log-ctrl-5", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-5", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "010-0000-0000"));
         MedicationSchedule schedule = scheduleRepository.save(
                 new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
         String otherUsersToken = tokenService.issue(user.getId() + 999);
@@ -197,7 +197,7 @@ class MedicationLogControllerTest {
 
     private MedicationLog savedLog(String kakaoId) {
         User user = userRepository.save(new User(kakaoId, "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "엄마", null, null));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", null));
         MedicationSchedule schedule = scheduleRepository.save(
                 new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY)));
         return logRepository.save(new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0)));
@@ -253,13 +253,13 @@ class MedicationLogControllerTest {
     @Test
     void confirmPost_completesEveryMedSentInTheSameMessage() throws Exception {
         User user = userRepository.save(new User("kakao-log-ctrl-12", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "엄마", null, null));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", null));
         LocalDateTime eight = LocalDateTime.of(2026, 8, 24, 8, 0);
         LocalDateTime sentAt = eight.plusSeconds(1);
         MedicationLog first = sentLog(parent, "혈압약", eight, sentAt);
         MedicationLog sameMessage = sentLog(parent, "<b>당뇨약", eight, sentAt);
         MedicationLog otherMessage = sentLog(parent, "영양제", eight, sentAt.plusSeconds(1));
-        Parent father = parentRepository.save(new Parent(user, "아빠", null, null));
+        Parent father = parentRepository.save(new Parent(user, "아빠", null));
         MedicationLog otherParent = sentLog(father, "관절약", eight, sentAt);
 
         mockMvc.perform(get("/api/logs/" + first.getId() + "/confirm").param("token", first.getConfirmToken()))
@@ -287,5 +287,18 @@ class MedicationLogControllerTest {
 
     private MedicationLogStatus statusOf(MedicationLog log) {
         return logRepository.findById(log.getId()).orElseThrow().getStatus();
+    }
+
+    @Test
+    void responseRates_onlyForTheUserThemselves() throws Exception {
+        User user = userRepository.save(new User("kakao-log-ctrl-rate", "자녀A", null));
+
+        mockMvc.perform(get("/api/users/" + user.getId() + "/response-rates")
+                        .header("Authorization", "Bearer " + tokenService.issue(user.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/api/users/" + user.getId() + "/response-rates")
+                        .header("Authorization", "Bearer " + tokenService.issue(user.getId() + 999)))
+                .andExpect(status().isForbidden());
     }
 }

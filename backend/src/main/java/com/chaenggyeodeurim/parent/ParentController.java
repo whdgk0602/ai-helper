@@ -28,7 +28,7 @@ public class ParentController {
     public ParentResponse register(@PathVariable Long userId, @Valid @RequestBody ParentRegisterRequest request,
                                     HttpServletRequest httpRequest) {
         OwnershipGuard.requireOwner(userId, AuthInterceptor.currentUserId(httpRequest));
-        Parent parent = parentService.registerParent(userId, request.name(), request.kakaoTestUserId(), request.phone());
+        Parent parent = parentService.registerParent(userId, request.name(), request.phone());
         return ParentResponse.from(parent);
     }
 

@@ -31,8 +31,6 @@ public class Parent {
     @Column(nullable = false)
     private String name;
 
-    private String kakaoTestUserId;
-
     private String phone;
 
     private String kakaoAccessToken;
@@ -49,10 +47,9 @@ public class Parent {
     protected Parent() {
     }
 
-    public Parent(User user, String name, String kakaoTestUserId, String phone) {
+    public Parent(User user, String name, String phone) {
         this.user = user;
         this.name = name;
-        this.kakaoTestUserId = kakaoTestUserId;
         this.phone = phone;
     }
 
@@ -94,10 +91,6 @@ public class Parent {
 
     public String getName() {
         return name;
-    }
-
-    public String getKakaoTestUserId() {
-        return kakaoTestUserId;
     }
 
     public String getPhone() {

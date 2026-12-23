@@ -65,3 +65,14 @@ export function listLogs(scheduleId: number): Promise<MedicationLog[]> {
 export function getMissedSummary(userId: number): Promise<MissedSummary> {
   return apiRequest<MissedSummary>(`/users/${userId}/missed-logs-count`);
 }
+
+export interface ResponseRate {
+  parentId: number;
+  sent: number;
+  answered: number;
+}
+
+/** 부모님별 최근 30일 응답률. 보낸 알림이 없는 부모님은 들어 있지 않습니다. */
+export function getResponseRates(userId: number): Promise<ResponseRate[]> {
+  return apiRequest<ResponseRate[]>(`/users/${userId}/response-rates`);
+}

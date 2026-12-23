@@ -47,7 +47,7 @@ class MedicationScheduleLazyLoadingTest {
         Long userId = user.getId();
         String token = tokenService.issue(userId);
 
-        ParentRegisterRequest parentRequest = new ParentRegisterRequest("엄마", "kakao-test-lazy", "010-0000-1111");
+        ParentRegisterRequest parentRequest = new ParentRegisterRequest("엄마", "010-0000-1111");
         String parentBody = mockMvc.perform(post("/api/users/" + userId + "/parents")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)

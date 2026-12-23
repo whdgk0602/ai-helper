@@ -6,7 +6,7 @@ import App from './App';
 
 const server = setupServer(
   http.get('/api/users/1/parents', () =>
-    HttpResponse.json([{ id: 10, name: '엄마', kakaoTestUserId: null, phone: null, kakaoLinked: true }])
+    HttpResponse.json([{ id: 10, name: '엄마', phone: null, kakaoLinked: true }])
   ),
   http.get('/api/parents/10/schedules', () => HttpResponse.json([])),
   http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: 0, latestScheduleId: null, todayTotal: 1, todayCompleted: 1, todayFailed: 0 }))

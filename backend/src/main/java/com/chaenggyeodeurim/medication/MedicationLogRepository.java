@@ -40,6 +40,16 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
     List<MedicationLog> findBySchedule_Parent_User_IdAndSchedule_EndedAtIsNullAndScheduledAtGreaterThanEqual(
             Long userId, LocalDateTime since);
 
+    /** 부모님께 실제로 갔고 결과(완료·미응답)가 정해진 기록. 종료한 약도 포함한다. */
+    @Query("""
+            select l from MedicationLog l join fetch l.schedule s
+            where s.parent.user.id = :userId and l.scheduledAt >= :since and l.notifiedAt is not null
+              and (l.status = com.chaenggyeodeurim.medication.MedicationLogStatus.COMPLETED
+                or (l.status = com.chaenggyeodeurim.medication.MedicationLogStatus.MISSED
+                    and l.sendFailureReason is null))
+            """)
+    List<MedicationLog> findDeliveredAndSettled(@Param("userId") Long userId, @Param("since") LocalDateTime since);
+
     List<MedicationLog> findByScheduleIdAndScheduledAtGreaterThanEqual(Long scheduleId, LocalDateTime since);
 
     /** 한 메시지로 함께 보낸 기록들. 묶음은 발송 시각(notifiedAt)까지 같다. */

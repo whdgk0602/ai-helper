@@ -17,7 +17,7 @@ let nextId = 22;
 
 const server = setupServer(
   http.get('/api/users/1/parents', () =>
-    HttpResponse.json([{ id: 10, name: '김영숙', kakaoTestUserId: null, phone: null, kakaoLinked: true }])
+    HttpResponse.json([{ id: 10, name: '김영숙', phone: null, kakaoLinked: true }])
   ),
   http.get('/api/parents/10/schedules', () => HttpResponse.json([...schedules])),
   http.post('/api/parents/10/schedules', async ({ request }) => {

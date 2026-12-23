@@ -23,8 +23,8 @@ class ParentRepositoryTest {
     void findByUserId_returnsOnlyThatUsersParents() {
         User owner = userRepository.save(new User("kakao-1", "자녀A", "a@example.com"));
         User other = userRepository.save(new User("kakao-2", "자녀B", "b@example.com"));
-        parentRepository.save(new Parent(owner, "엄마", "kakao-test-1", "010-1111-2222"));
-        parentRepository.save(new Parent(other, "아빠", "kakao-test-2", "010-3333-4444"));
+        parentRepository.save(new Parent(owner, "엄마", "010-1111-2222"));
+        parentRepository.save(new Parent(other, "아빠", "010-3333-4444"));
 
         List<Parent> result = parentRepository.findByUserId(owner.getId());
 

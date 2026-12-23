@@ -38,7 +38,7 @@ class MedicationLogServiceTest {
     private MedicationLogService logService;
 
     private MedicationSchedule schedule() {
-        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "010-0000-0000");
         return new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
     }
 
@@ -46,7 +46,7 @@ class MedicationLogServiceTest {
     void listLogs_delegatesToRepository() {
         User user = mock(User.class);
         when(user.getId()).thenReturn(1L);
-        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
+        Parent parent = new Parent(user, "엄마", "010-0000-0000");
         MedicationSchedule schedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
         MedicationLog log = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0));
         when(scheduleRepository.findById(1L)).thenReturn(Optional.of(schedule));
@@ -81,7 +81,7 @@ class MedicationLogServiceTest {
     }
 
     private MedicationSchedule scheduleDueAt(LocalDateTime now) {
-        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "010-0000-0000");
         return new MedicationSchedule(parent, "혈압약", now.toLocalTime(), Set.of(now.getDayOfWeek()));
     }
 
@@ -104,7 +104,7 @@ class MedicationLogServiceTest {
     void generatePendingLogsForDueSchedules_skipsScheduleNotDueToday() {
         LocalDateTime now = LocalDateTime.of(2026, 8, 24, 8, 0);
         DayOfWeek otherDay = now.getDayOfWeek().plus(1);
-        Parent parent = new Parent(new User("kakao-2", "자녀B", "b@example.com"), "아빠", "kakao-test-2", "010-0000-0000");
+        Parent parent = new Parent(new User("kakao-2", "자녀B", "b@example.com"), "아빠", "010-0000-0000");
         MedicationSchedule notDueSchedule = new MedicationSchedule(parent, "약", now.toLocalTime(), Set.of(otherDay));
         when(scheduleRepository.findByActiveTrue()).thenReturn(List.of(notDueSchedule));
 
@@ -133,7 +133,7 @@ class MedicationLogServiceTest {
     void generatePendingLogsForDueSchedules_catchesUpAfterMissedTick() {
         LocalDateTime now = LocalDateTime.of(2026, 8, 24, 8, 5);
         LocalDateTime scheduledAtToday = LocalDateTime.of(2026, 8, 24, 8, 0);
-        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "010-0000-0000");
         MedicationSchedule dueSchedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(now.getDayOfWeek()));
         when(scheduleRepository.findByActiveTrue()).thenReturn(List.of(dueSchedule));
         when(logRepository.findByScheduleIdAndScheduledAt(dueSchedule.getId(), scheduledAtToday)).thenReturn(Optional.empty());
@@ -150,7 +150,7 @@ class MedicationLogServiceTest {
     @Test
     void generatePendingLogsForDueSchedules_doesNotCreateForFutureReminderTimeToday() {
         LocalDateTime now = LocalDateTime.of(2026, 8, 24, 7, 55);
-        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-0000-0000");
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "010-0000-0000");
         MedicationSchedule dueSchedule = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(now.getDayOfWeek()));
         when(scheduleRepository.findByActiveTrue()).thenReturn(List.of(dueSchedule));
 

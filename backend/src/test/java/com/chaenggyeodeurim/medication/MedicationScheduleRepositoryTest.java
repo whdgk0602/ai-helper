@@ -30,7 +30,7 @@ class MedicationScheduleRepositoryTest {
     @Test
     void findByParentId_and_findByActiveTrue() {
         User user = userRepository.save(new User("kakao-1", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-1", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "010-0000-0000"));
 
         MedicationSchedule active = new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
         MedicationSchedule inactive = new MedicationSchedule(parent, "영양제", LocalTime.of(9, 0), Set.of(DayOfWeek.TUESDAY));

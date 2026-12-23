@@ -50,6 +50,12 @@ public class MedicationLogController {
         return logService.missedSummary(userId, LocalDateTime.now());
     }
 
+    @GetMapping("/api/users/{userId}/response-rates")
+    public List<ResponseRateResponse> responseRates(@PathVariable Long userId, HttpServletRequest request) {
+        OwnershipGuard.requireOwner(userId, AuthInterceptor.currentUserId(request));
+        return logService.responseRates(userId, LocalDateTime.now());
+    }
+
     /** 링크 미리보기 등으로 열리기만 해도 완료되지 않도록, 여는 것(GET)은 기록을 바꾸지 않는다. */
     @GetMapping(value = "/api/logs/{logId}/confirm", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> confirm(@PathVariable Long logId, @RequestParam String token) {

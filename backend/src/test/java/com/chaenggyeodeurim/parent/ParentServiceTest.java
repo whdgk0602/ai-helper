@@ -47,7 +47,7 @@ class ParentServiceTest {
         when(userService.getUser(1L)).thenReturn(user);
         when(parentRepository.save(any(Parent.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Parent result = parentService.registerParent(1L, "엄마", "kakao-test-1", "010-1111-2222");
+        Parent result = parentService.registerParent(1L, "엄마", "010-1111-2222");
 
         assertThat(result.getName()).isEqualTo("엄마");
         assertThat(result.getUser()).isSameAs(user);
@@ -55,7 +55,7 @@ class ParentServiceTest {
 
     @Test
     void listParents_delegatesToRepository() {
-        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "kakao-test-1", "010-1111-2222");
+        Parent parent = new Parent(new User("kakao-1", "자녀A", "a@example.com"), "엄마", "010-1111-2222");
         when(parentRepository.findByUserId(1L)).thenReturn(List.of(parent));
 
         List<Parent> result = parentService.listParents(1L);
@@ -67,7 +67,7 @@ class ParentServiceTest {
     void deleteParent_delegatesToRepository() {
         User user = mock(User.class);
         when(user.getId()).thenReturn(1L);
-        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-1111-2222");
+        Parent parent = new Parent(user, "엄마", "010-1111-2222");
         when(parentRepository.findById(5L)).thenReturn(Optional.of(parent));
         when(scheduleRepository.findByParentId(5L)).thenReturn(List.of());
 

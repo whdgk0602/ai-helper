@@ -44,7 +44,7 @@ class MedicationLogServiceRealRepositoryTest {
         LocalDateTime now = LocalDateTime.of(2026, 8, 24, 8, 0);
 
         User user = userRepository.save(new User("kakao-real-repo-test", "자녀A", "real@example.com"));
-        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-real", "010-2222-3333"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "010-2222-3333"));
         MedicationSchedule schedule = scheduleRepository.save(
                 new MedicationSchedule(parent, "혈압약", now.toLocalTime(), Set.of(now.getDayOfWeek())));
 
@@ -59,8 +59,8 @@ class MedicationLogServiceRealRepositoryTest {
     void missedSummary_worksOutsideTransactionAndSeparatesParents() {
         LocalDateTime now = LocalDateTime.of(2026, 8, 24, 10, 0);
         User user = userRepository.save(new User("kakao-real-summary", "자녀A", null));
-        Parent mother = parentRepository.save(new Parent(user, "엄마", null, null));
-        Parent father = parentRepository.save(new Parent(user, "아빠", null, null));
+        Parent mother = parentRepository.save(new Parent(user, "엄마", null));
+        Parent father = parentRepository.save(new Parent(user, "아빠", null));
         MedicationSchedule morning = scheduleRepository.save(
                 new MedicationSchedule(mother, "혈압약", now.toLocalTime().minusHours(2), Set.of(now.getDayOfWeek())));
         scheduleRepository.save(
@@ -75,5 +75,42 @@ class MedicationLogServiceRealRepositoryTest {
         assertThat(summary.parents()).containsExactlyInAnyOrder(
                 new ParentTodayResponse(mother.getId(), 1, 0, 1, 0),
                 new ParentTodayResponse(father.getId(), 1, 0, 0, 0));
+    }
+
+    @Test
+    void responseRates_countsMessagesThatReachedTheParentAndAreSettled() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 24, 10, 0);
+        User user = userRepository.save(new User("kakao-real-rate", "자녀A", null));
+        Parent mother = parentRepository.save(new Parent(user, "엄마", null));
+        parentRepository.save(new Parent(user, "아빠", null)); // 보낸 적 없음: 결과에 없다
+        MedicationSchedule pressure = scheduleRepository.save(
+                new MedicationSchedule(mother, "혈압약", now.toLocalTime(), Set.of(now.getDayOfWeek())));
+        MedicationSchedule diabetes = scheduleRepository.save(
+                new MedicationSchedule(mother, "당뇨약", now.toLocalTime(), Set.of(now.getDayOfWeek())));
+
+        // 한 메시지로 보낸 약 2개에 답함: 1번 중 1번
+        LocalDateTime first = now.minusDays(1);
+        logRepository.saveAll(List.of(sent(pressure, first, true), sent(diabetes, first, true)));
+        // 답하지 않음
+        MedicationLog missed = sent(pressure, now.minusDays(2), false);
+        missed.markMissed();
+        // 발송 실패, 답을 기다리는 중, 30일보다 오래된 기록은 세지 않는다
+        MedicationLog failed = new MedicationLog(pressure, now.minusDays(3));
+        failed.markNotificationFailed(now.minusDays(3), "카카오 연결 끊김");
+        failed.markMissed();
+        logRepository.saveAll(List.of(missed, failed,
+                sent(pressure, now, false), sent(pressure, now.minusDays(30), true)));
+
+        assertThat(medicationLogService.responseRates(user.getId(), now))
+                .containsExactly(new ResponseRateResponse(mother.getId(), 2, 1));
+    }
+
+    private static MedicationLog sent(MedicationSchedule schedule, LocalDateTime at, boolean answered) {
+        MedicationLog log = new MedicationLog(schedule, at);
+        log.markNotificationSent(at);
+        if (answered) {
+            log.markCompleted(at.plusMinutes(5));
+        }
+        return log;
     }
 }

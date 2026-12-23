@@ -28,9 +28,9 @@ public class ParentService {
         this.logRepository = logRepository;
     }
 
-    public Parent registerParent(Long userId, String name, String kakaoTestUserId, String phone) {
+    public Parent registerParent(Long userId, String name, String phone) {
         User user = userService.getUser(userId);
-        return parentRepository.save(new Parent(user, name, kakaoTestUserId, phone));
+        return parentRepository.save(new Parent(user, name, phone));
     }
 
     public List<Parent> listParents(Long userId) {

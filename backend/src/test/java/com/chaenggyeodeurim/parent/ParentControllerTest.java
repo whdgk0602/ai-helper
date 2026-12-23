@@ -57,7 +57,7 @@ class ParentControllerTest {
     void registerListAndDeleteParent() throws Exception {
         User user = userRepository.save(new User("kakao-parent-test", "자녀A", "a@example.com"));
         String token = tokenService.issue(user.getId());
-        ParentRegisterRequest request = new ParentRegisterRequest("엄마", "kakao-test-1", "010-1111-2222");
+        ParentRegisterRequest request = new ParentRegisterRequest("엄마", "010-1111-2222");
 
         String body = mockMvc.perform(post("/api/users/" + user.getId() + "/parents")
                         .header("Authorization", "Bearer " + token)
@@ -90,7 +90,7 @@ class ParentControllerTest {
     void deleteParent_withScheduleAndLogsCascadesInsteadOfThrowing() throws Exception {
         User user = userRepository.save(new User("kakao-parent-cascade-test", "자녀A", "a@example.com"));
         String token = tokenService.issue(user.getId());
-        ParentRegisterRequest request = new ParentRegisterRequest("엄마", "kakao-test-cascade", "010-0000-0000");
+        ParentRegisterRequest request = new ParentRegisterRequest("엄마", "010-0000-0000");
 
         String body = mockMvc.perform(post("/api/users/" + user.getId() + "/parents")
                         .header("Authorization", "Bearer " + token)
@@ -125,7 +125,7 @@ class ParentControllerTest {
     @Test
     void deleteParent_asDifferentUser_returnsForbidden() throws Exception {
         User owner = userRepository.save(new User("kakao-parent-owner", "자녀A", "a@example.com"));
-        Parent parent = parentRepository.save(new Parent(owner, "엄마", "kakao-test-owner", "010-0000-0000"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", "010-0000-0000"));
         String otherUsersToken = tokenService.issue(owner.getId() + 999);
 
         mockMvc.perform(delete("/api/parents/" + parent.getId())

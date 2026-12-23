@@ -6,10 +6,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { renderRoute } from '../test/renderWithProviders';
 import { ParentsPage } from './ParentsPage';
 
-type P = { id: number; name: string; kakaoTestUserId: null; phone: string | null; kakaoLinked: boolean };
+type P = { id: number; name: string; phone: string | null; kakaoLinked: boolean };
 const initial = (): P[] => [
-  { id: 10, name: '김영숙', kakaoTestUserId: null, phone: '010-1234-5678', kakaoLinked: true },
-  { id: 11, name: '박정호', kakaoTestUserId: null, phone: null, kakaoLinked: false },
+  { id: 10, name: '김영숙', phone: '010-1234-5678', kakaoLinked: true },
+  { id: 11, name: '박정호', phone: null, kakaoLinked: false },
 ];
 let parents = initial();
 let nextId = 12;
@@ -23,7 +23,7 @@ const server = setupServer(
   http.get('/api/users/1/parents', () => HttpResponse.json([...parents])),
   http.post('/api/users/1/parents', async ({ request }) => {
     const body = (await request.json()) as { name: string; phone?: string };
-    const created = { id: nextId++, name: body.name, kakaoTestUserId: null, phone: body.phone ?? null, kakaoLinked: false };
+    const created = { id: nextId++, name: body.name, phone: body.phone ?? null, kakaoLinked: false };
     parents.push(created);
     return HttpResponse.json(created);
   }),
@@ -228,6 +228,26 @@ describe('ParentsPage', () => {
       const kim = await screen.findByRole('article', { name: '김영숙' });
       await within(kim).findByText('카카오 연동됨');
       expect(within(kim).queryByText(/^오늘/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('response rate', () => {
+    it('shows how often the parent answered, never rounding up to 100%', async () => {
+      server.use(
+        http.get('/api/users/1/response-rates', () => HttpResponse.json([{ parentId: 10, sent: 250, answered: 249 }]))
+      );
+      renderPage();
+      const kim = await screen.findByRole('article', { name: '김영숙' });
+      expect(await within(kim).findByText('최근 30일 알림 250번 중 249번 답하셨어요 (99%)')).toBeInTheDocument();
+      const park = screen.getByRole('article', { name: '박정호' });
+      expect(within(park).queryByText(/최근 30일/)).not.toBeInTheDocument();
+    });
+
+    it('is hidden when it cannot be loaded', async () => {
+      server.use(http.get('/api/users/1/response-rates', () => new HttpResponse(null, { status: 500 })));
+      renderPage();
+      await screen.findByRole('article', { name: '김영숙' });
+      expect(screen.queryByText(/최근 30일/)).not.toBeInTheDocument();
     });
   });
 

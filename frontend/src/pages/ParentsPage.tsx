@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { LIVE_REFRESH, ParentToday } from '../api/logs';
+import { getResponseRates, LIVE_REFRESH, ParentToday } from '../api/logs';
 import { deleteParent, listParents, Parent, registerParent } from '../api/parents';
 import { listSchedules } from '../api/schedules';
 import { useAuth } from '../auth/AuthContext';
@@ -302,6 +302,13 @@ function TodayLine({ today }: { today: ParentToday | undefined }) {
 function ParentItem({ parent, parents, onDelete }: { parent: Parent; parents: Parent[]; onDelete: () => void }) {
   const { count: scheduleCount } = useScheduleCount(parent.id);
   const { data: summary, isError } = useMissedSummary();
+  const { user } = useAuth();
+  const { data: rates } = useQuery({
+    queryKey: ['responseRates', user!.id],
+    queryFn: () => getResponseRates(user!.id),
+    refetchOnWindowFocus: true,
+  });
+  const rate = rates?.find((r) => r.parentId === parent.id);
   const parentsToday = isError ? undefined : summary?.parents;
   const today = parentsToday?.find((p) => p.parentId === parent.id);
   const tel = parent.phone ? `tel:${parent.phone.replace(/[^\d+]/g, '')}` : null;
@@ -329,6 +336,11 @@ function ParentItem({ parent, parents, onDelete }: { parent: Parent; parents: Pa
         </button>
       </div>
       {parentsToday && <TodayLine today={today} />}
+      {rate && (
+        <p className="item__rate">
+          최근 30일 알림 {rate.sent}번 중 {rate.answered}번 답하셨어요 ({Math.floor((rate.answered / rate.sent) * 100)}%)
+        </p>
+      )}
       {tel && today !== undefined && today.missed > 0 && (
         <a className="btn btn--primary btn--block item__link-btn" href={tel} aria-label={`${parent.name} 님께 전화하기`}>
           전화하기

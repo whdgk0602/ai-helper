@@ -3,14 +3,12 @@ import { apiRequest } from './client';
 export interface Parent {
   id: number;
   name: string;
-  kakaoTestUserId: string | null;
   phone: string | null;
   kakaoLinked: boolean;
 }
 
 export interface ParentRegisterInput {
   name: string;
-  kakaoTestUserId?: string;
   phone?: string;
 }
 

@@ -15,7 +15,7 @@ class MedicationLogTest {
 
     private MedicationSchedule createSchedule() {
         User user = new User("kakao-1", "자녀A", "a@example.com");
-        Parent parent = new Parent(user, "엄마", "kakao-test-1", "010-0000-0000");
+        Parent parent = new Parent(user, "엄마", "010-0000-0000");
         return new MedicationSchedule(parent, "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
     }
 
