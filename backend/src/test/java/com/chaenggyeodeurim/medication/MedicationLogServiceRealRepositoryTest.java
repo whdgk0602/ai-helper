@@ -54,4 +54,26 @@ class MedicationLogServiceRealRepositoryTest {
         List<MedicationLog> logs = logRepository.findByScheduleId(schedule.getId());
         assertThat(logs).hasSize(1);
     }
+
+    @Test
+    void missedSummary_worksOutsideTransactionAndSeparatesParents() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 24, 10, 0);
+        User user = userRepository.save(new User("kakao-real-summary", "자녀A", null));
+        Parent mother = parentRepository.save(new Parent(user, "엄마", null, null));
+        Parent father = parentRepository.save(new Parent(user, "아빠", null, null));
+        MedicationSchedule morning = scheduleRepository.save(
+                new MedicationSchedule(mother, "혈압약", now.toLocalTime().minusHours(2), Set.of(now.getDayOfWeek())));
+        scheduleRepository.save(
+                new MedicationSchedule(father, "당뇨약", now.toLocalTime().plusHours(2), Set.of(now.getDayOfWeek())));
+        MedicationLog missed = new MedicationLog(morning, now.minusHours(2));
+        missed.markNotificationSent(now.minusHours(2));
+        missed.markMissed();
+        logRepository.save(missed);
+
+        MissedLogsCountResponse summary = medicationLogService.missedSummary(user.getId(), now);
+
+        assertThat(summary.parents()).containsExactlyInAnyOrder(
+                new ParentTodayResponse(mother.getId(), 1, 0, 1, 0),
+                new ParentTodayResponse(father.getId(), 1, 0, 0, 0));
+    }
 }

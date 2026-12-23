@@ -74,6 +74,11 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .item__sub { font-size: 15px; color: var(--color-ink-muted); }
 .item__time { font-weight: 700; }
 .item__time + span { color: var(--color-ink-muted); }
+.item__phone { align-self: flex-start; text-underline-offset: 3px; }
+.item__today { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; color: var(--color-ink-muted); }
+.item__today[data-status="taken"] { color: var(--color-brand-deep); }
+.item__today[data-status="missed"] { color: var(--color-missed); }
+.item__today[data-status="failed"] { color: var(--color-failed); }
 .item__link-state { display: flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 700; color: var(--color-ink-muted); }
 .item__link-state[data-linked="true"] { color: var(--color-brand-deep); }
 .item__delete { min-width: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--color-ink-muted); font-size: 15px; text-align: right; cursor: pointer; }

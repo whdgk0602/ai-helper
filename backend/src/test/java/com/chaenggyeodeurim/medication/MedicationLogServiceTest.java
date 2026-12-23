@@ -221,6 +221,13 @@ class MedicationLogServiceTest {
         when(morning.isDueOn(now.toLocalDate())).thenReturn(true);
         MedicationSchedule otherDay = mock(MedicationSchedule.class);
         when(otherDay.isDueOn(now.toLocalDate())).thenReturn(false);
+        Parent mother = mock(Parent.class);
+        when(mother.getId()).thenReturn(10L);
+        Parent father = mock(Parent.class);
+        when(father.getId()).thenReturn(11L);
+        when(morning.getParent()).thenReturn(mother);
+        when(evening.getParent()).thenReturn(mother);
+        when(cold.getParent()).thenReturn(father);
 
         MedicationLog taken = new MedicationLog(morning, LocalDateTime.of(2026, 12, 22, 8, 0));
         taken.markCompleted(LocalDateTime.of(2026, 12, 22, 8, 5));
@@ -237,6 +244,9 @@ class MedicationLogServiceTest {
         assertThat(summary.todayTotal()).isEqualTo(3L);
         assertThat(summary.todayCompleted()).isEqualTo(1L);
         assertThat(summary.todayFailed()).isEqualTo(1L);
+        assertThat(summary.parents()).containsExactlyInAnyOrder(
+                new ParentTodayResponse(10L, 2, 1, 0, 0),
+                new ParentTodayResponse(11L, 1, 0, 0, 1));
     }
 
     private MedicationSchedule scheduleWithId(Long id) {

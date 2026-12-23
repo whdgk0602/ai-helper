@@ -1,14 +1,15 @@
 import { FormEvent, useCallback, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { ParentToday } from '../api/logs';
 import { deleteParent, listParents, Parent, registerParent } from '../api/parents';
 import { listSchedules } from '../api/schedules';
 import { useAuth } from '../auth/AuthContext';
 import { buildKakaoAuthorizeUrl, parentLinkCallbackRedirectUri } from '../auth/kakao';
-import { ChevronRight, PlusIcon, TakenIcon, UnlinkedIcon } from '../components/Icons';
+import { ChevronRight, PlusIcon, StatusIcon, TakenIcon, UnlinkedIcon } from '../components/Icons';
 import { EmptyPicture, ParentIcon } from '../components/Illustrations';
 import { MissedAlertSetting } from '../components/MissedAlertSetting';
-import { MissedBand } from '../components/MissedBand';
+import { MissedBand, useMissedSummary } from '../components/MissedBand';
 import { ListSkeleton, QueryErrorView, Sheet, StateView, useIsDesktop } from '../components/ui';
 
 export function ParentsPage() {
@@ -276,8 +277,31 @@ function DeleteParentConfirm({
   );
 }
 
+/** 해당하는 것 중 자녀가 먼저 알아야 할 것 하나만 보여줍니다. */
+function TodayLine({ today }: { today: ParentToday | undefined }) {
+  if (!today) return <span className="item__today">오늘 예정된 약이 없어요</span>;
+  const [status, text] =
+    today.missed > 0
+      ? (['missed', `오늘 미응답 ${today.missed}건`] as const)
+      : today.failed > 0
+        ? (['failed', `오늘 발송 실패 ${today.failed}건`] as const)
+        : today.completed === today.total
+          ? (['taken', '오늘 약을 다 드셨어요'] as const)
+          : (['pending', `오늘 ${today.total}번 중 ${today.completed}번 완료`] as const);
+  return (
+    <span className="item__today" data-status={status}>
+      <StatusIcon status={status} size={18} />
+      {text}
+    </span>
+  );
+}
+
 function ParentItem({ parent, parents, onDelete }: { parent: Parent; parents: Parent[]; onDelete: () => void }) {
   const { count: scheduleCount } = useScheduleCount(parent.id);
+  const { data: summary, isError } = useMissedSummary();
+  const parentsToday = isError ? undefined : summary?.parents;
+  const today = parentsToday?.find((p) => p.parentId === parent.id);
+  const tel = parent.phone ? `tel:${parent.phone.replace(/[^\d+]/g, '')}` : null;
 
   return (
     <article className="item" aria-label={parent.name}>
@@ -285,7 +309,13 @@ function ParentItem({ parent, parents, onDelete }: { parent: Parent; parents: Pa
         <ParentIcon parentId={parent.id} parents={parents} />
         <div className="item__text">
           <h2 className="item__name">{parent.name}</h2>
-          <span className="item__sub">{parent.phone || '전화번호 없음'}</span>
+          {tel ? (
+            <a className="item__sub item__phone" href={tel}>
+              {parent.phone}
+            </a>
+          ) : (
+            <span className="item__sub">전화번호 없음</span>
+          )}
           <span className="item__link-state" data-linked={parent.kakaoLinked}>
             {parent.kakaoLinked ? <TakenIcon size={16} /> : <UnlinkedIcon />}
             {parent.kakaoLinked ? '카카오 연동됨' : '카카오 미연동'}
@@ -295,6 +325,12 @@ function ParentItem({ parent, parents, onDelete }: { parent: Parent; parents: Pa
           삭제
         </button>
       </div>
+      {parentsToday && <TodayLine today={today} />}
+      {tel && today !== undefined && today.missed > 0 && (
+        <a className="btn btn--primary btn--block item__link-btn" href={tel} aria-label={`${parent.name} 님께 전화하기`}>
+          전화하기
+        </a>
+      )}
       {!parent.kakaoLinked && (
         <button
           type="button"

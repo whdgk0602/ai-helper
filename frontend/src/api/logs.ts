@@ -34,7 +34,20 @@ export interface MissedSummary {
   todayTotal: number;
   todayCompleted: number;
   todayFailed: number;
+  /** 부모님별 오늘 현황. 오늘 예정이 있는 분만 들어 있고, 이전 버전 백엔드에는 없습니다 */
+  parents?: ParentToday[];
 }
+
+export interface ParentToday {
+  parentId: number;
+  total: number;
+  completed: number;
+  missed: number;
+  failed: number;
+}
+
+/** 화면이 보이는 동안 다시 불러오는 간격. 서버 스케줄러가 1분마다 상태를 바꿉니다. */
+export const LIVE_REFRESH = { refetchInterval: 60_000, refetchOnWindowFocus: true } as const;
 
 export type TodayState = 'done' | 'waiting' | 'failed' | 'none';
 

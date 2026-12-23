@@ -15,6 +15,7 @@ let parents = initial();
 let nextId = 12;
 const noMissed = () => ({
   count: 0, latestScheduleId: null as number | null, todayTotal: 1, todayCompleted: 1, todayFailed: 0,
+  parents: undefined as object[] | undefined,
 });
 let missed = noMissed();
 
@@ -188,6 +189,46 @@ describe('ParentsPage', () => {
 
     expect(await screen.findByText(/인터넷 연결이/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+  });
+
+  describe('today per parent', () => {
+    const today = (total: number, completed: number, missedToday: number, failed: number, parentId = 10) => ({
+      parentId, total, completed, missed: missedToday, failed,
+    });
+
+    it.each([
+      ['미응답이 먼저', today(3, 1, 1, 1), '오늘 미응답 1건'],
+      ['발송 실패', today(2, 1, 0, 1), '오늘 발송 실패 1건'],
+      ['모두 완료', today(2, 2, 0, 0), '오늘 약을 다 드셨어요'],
+      ['남은 약', today(3, 1, 0, 0), '오늘 3번 중 1번 완료'],
+    ])('shows %s', async (_name, entry, expected) => {
+      missed = { ...noMissed(), parents: [entry] };
+      renderPage();
+      const kim = await screen.findByRole('article', { name: '김영숙' });
+      expect(await within(kim).findByText(expected)).toBeInTheDocument();
+      const park = screen.getByRole('article', { name: '박정호' });
+      expect(within(park).getByText('오늘 예정된 약이 없어요')).toBeInTheDocument();
+    });
+
+    it('offers a call button only when a dose was missed and a number is known', async () => {
+      missed = { ...noMissed(), parents: [today(1, 0, 1, 0), today(1, 0, 1, 0, 11)] };
+      renderPage();
+      const kim = await screen.findByRole('article', { name: '김영숙' });
+      expect(await within(kim).findByRole('link', { name: '김영숙 님께 전화하기' })).toHaveAttribute(
+        'href',
+        'tel:01012345678'
+      );
+      const park = screen.getByRole('article', { name: '박정호' });
+      expect(within(park).queryByRole('link', { name: /전화하기/ })).not.toBeInTheDocument();
+    });
+
+    it('says nothing about today when the summary fails to load', async () => {
+      server.use(http.get('/api/users/1/missed-logs-count', () => new HttpResponse(null, { status: 500 })));
+      renderPage();
+      const kim = await screen.findByRole('article', { name: '김영숙' });
+      await within(kim).findByText('카카오 연동됨');
+      expect(within(kim).queryByText(/^오늘/)).not.toBeInTheDocument();
+    });
   });
 
   describe('missed alert', () => {

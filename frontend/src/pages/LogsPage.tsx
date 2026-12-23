@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { listLogs, LogStatus, MedicationLog, resolveStatus, STATUS_LABELS } from '../api/logs';
+import { LIVE_REFRESH, listLogs, LogStatus, MedicationLog, resolveStatus, STATUS_LABELS } from '../api/logs';
 import { DAYS_OF_WEEK, formatDays, getSchedule, ScheduleDetail } from '../api/schedules';
 import { useAuth } from '../auth/AuthContext';
 import { StatusIcon } from '../components/Icons';
@@ -71,7 +71,7 @@ export function LogsPage() {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const scheduleQuery = useQuery({ queryKey: ['schedule', scheduleIdNum], queryFn: () => getSchedule(scheduleIdNum) });
-  const logsQuery = useQuery({ queryKey: ['logs', scheduleIdNum], queryFn: () => listLogs(scheduleIdNum) });
+  const logsQuery = useQuery({ queryKey: ['logs', scheduleIdNum], queryFn: () => listLogs(scheduleIdNum), ...LIVE_REFRESH });
 
   const schedule = scheduleQuery.data;
   const crumbs = [
@@ -100,7 +100,8 @@ export function LogsPage() {
     );
   }
 
-  if (error) {
+  // 자동 갱신이 실패해도 이미 보이던 이력은 그대로 둡니다.
+  if (error && !logsQuery.data) {
     return (
       <>
         <Breadcrumbs items={isForbidden(error) ? [crumbs[0], { label: '접근 제한' }] : crumbs} />

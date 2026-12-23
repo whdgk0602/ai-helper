@@ -1,8 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderRoute } from '../test/renderWithProviders';
 import { LogsPage } from './LogsPage';
 
@@ -103,5 +103,31 @@ describe('LogsPage', () => {
     server.use(http.get('/api/schedules/20/logs', () => new HttpResponse(null, { status: 500 })));
     renderPage();
     expect(await screen.findByText(/약을 안 드셨다는 뜻은 아니에요/)).toBeInTheDocument();
+  });
+
+  it('refreshes the history every minute and keeps it when a refresh fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderPage();
+      expect(await screen.findByText('답을 기다리고 있어요')).toBeInTheDocument();
+
+      logs = [{ ...recentLogs[0], status: 'COMPLETED', respondedAt: at(0, '08:03') }];
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await screen.findByText('08:03')).toBeInTheDocument();
+
+      let failed = false;
+      server.use(
+        http.get('/api/schedules/20/logs', () => {
+          failed = true;
+          return new HttpResponse(null, { status: 500 });
+        })
+      );
+      await vi.advanceTimersByTimeAsync(60_000);
+      await waitFor(() => expect(failed).toBe(true));
+      await vi.advanceTimersByTimeAsync(500);
+      expect(screen.getByText('08:03')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

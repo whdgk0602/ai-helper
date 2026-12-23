@@ -7,8 +7,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 @Service
@@ -104,18 +106,35 @@ public class MedicationLogService {
         Set<Long> loggedScheduleIds = todayLogs.stream()
                 .map(log -> log.getSchedule().getId())
                 .collect(Collectors.toSet());
-        long notYetLogged = scheduleRepository.findByActiveTrueAndParent_User_Id(userId).stream()
+        Map<Long, List<MedicationLog>> logsByParent = todayLogs.stream()
+                .collect(Collectors.groupingBy(log -> log.getSchedule().getParent().getId()));
+        // 아직 예정 시각이 안 돼 기록이 없는 스케줄
+        Map<Long, Long> upcomingByParent = scheduleRepository.findByActiveTrueAndParent_User_Id(userId).stream()
                 .filter(schedule -> schedule.isDueOn(now.toLocalDate()))
                 .filter(schedule -> !loggedScheduleIds.contains(schedule.getId()))
-                .count();
-        long completed = todayLogs.stream()
-                .filter(log -> log.getStatus() == MedicationLogStatus.COMPLETED)
-                .count();
-        long failed = todayLogs.stream()
-                .filter(MedicationLog::isUndelivered)
-                .count();
+                .collect(Collectors.groupingBy(schedule -> schedule.getParent().getId(), Collectors.counting()));
+
+        Set<Long> parentIds = new TreeSet<>(logsByParent.keySet());
+        parentIds.addAll(upcomingByParent.keySet());
+        List<ParentTodayResponse> parents = parentIds.stream()
+                .map(id -> summarizeToday(id, logsByParent.getOrDefault(id, List.of()), upcomingByParent.getOrDefault(id, 0L)))
+                .toList();
+
         return new MissedLogsCountResponse(
-                unanswered.size(), latestScheduleId, todayLogs.size() + notYetLogged, completed, failed);
+                unanswered.size(), latestScheduleId,
+                parents.stream().mapToLong(ParentTodayResponse::total).sum(),
+                parents.stream().mapToLong(ParentTodayResponse::completed).sum(),
+                parents.stream().mapToLong(ParentTodayResponse::failed).sum(),
+                parents);
+    }
+
+    private static ParentTodayResponse summarizeToday(Long parentId, List<MedicationLog> logs, long upcoming) {
+        long completed = logs.stream().filter(log -> log.getStatus() == MedicationLogStatus.COMPLETED).count();
+        long failed = logs.stream().filter(MedicationLog::isUndelivered).count();
+        long missed = logs.stream()
+                .filter(log -> log.getStatus() == MedicationLogStatus.MISSED && !log.isUndelivered())
+                .count();
+        return new ParentTodayResponse(parentId, logs.size() + upcoming, completed, missed, failed);
     }
 
     /** 새로 마감한 기록을 돌려준다. 보내지 못한 채 마감된 기록도 들어 있다. */

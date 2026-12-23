@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { getMissedSummary, MissedSummary, resolveToday, TodayState } from '../api/logs';
+import { getMissedSummary, LIVE_REFRESH, MissedSummary, resolveToday, TodayState } from '../api/logs';
 import { useAuth } from '../auth/AuthContext';
 import { ChevronRight, FailedIcon, MissedIcon, PendingIcon, TakenIcon } from './Icons';
 import { AllClearPicture, EmptyPicture, MissedPicture } from './Illustrations';
@@ -11,6 +11,7 @@ export function useMissedSummary() {
   return useQuery({
     queryKey: ['missedCount', userId],
     queryFn: () => getMissedSummary(userId),
+    ...LIVE_REFRESH,
   });
 }
 
