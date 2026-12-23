@@ -85,6 +85,12 @@ public class MedicationLog {
         return status != MedicationLogStatus.COMPLETED && getSendFailureReason() != null;
     }
 
+    /** 이미 드셨거나, 알림이 도착해 답을 기다리는 중인지. */
+    public boolean isTakenOrAwaitingAnswer() {
+        return status == MedicationLogStatus.COMPLETED
+                || (status == MedicationLogStatus.PENDING && notifiedAt != null && !isUndelivered());
+    }
+
     public void markNotificationSent(LocalDateTime notifiedAt) {
         this.notifiedAt = notifiedAt;
         this.sendFailureReason = null;

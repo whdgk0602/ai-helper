@@ -6,12 +6,14 @@ import {
   DAY_LABELS,
   DAYS_OF_WEEK,
   deleteSchedule,
+  endSchedule,
   formatDays,
   formatDaysSentence,
   listSchedules,
   registerSchedule,
   Schedule,
   setScheduleActive,
+  updateSchedule,
 } from '../api/schedules';
 import { useAuth } from '../auth/AuthContext';
 import { ChevronRight, PlusIcon } from '../components/Icons';
@@ -26,10 +28,19 @@ export function SchedulesPage() {
   const queryClient = useQueryClient();
   const isDesktop = useIsDesktop();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<Schedule | null>(null);
+  const [ending, setEnding] = useState<Schedule | null>(null);
   const [deleting, setDeleting] = useState<Schedule | null>(null);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
+  const closeEdit = useCallback(() => setEditing(null), []);
+  const closeEnd = useCallback(() => setEnding(null), []);
   const closeDelete = useCallback(() => setDeleting(null), []);
   const queryKey = ['schedules', parentIdNum];
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey });
+    queryClient.invalidateQueries({ queryKey: ['schedule'] });
+    queryClient.invalidateQueries({ queryKey: ['missedCount', userId] });
+  };
 
   const parentsQuery = useQuery({ queryKey: ['parents', userId], queryFn: () => listParents(userId) });
   const parents = parentsQuery.data ?? [];
@@ -49,35 +60,39 @@ export function SchedulesPage() {
     onError: (_error, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey });
-      queryClient.invalidateQueries({ queryKey: ['missedCount', userId] });
-    },
+    onSettled: refresh,
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => deleteSchedule(id),
     onSuccess: () => {
       setDeleting(null);
-      queryClient.invalidateQueries({ queryKey });
-      queryClient.invalidateQueries({ queryKey: ['missedCount', userId] });
+      refresh();
+    },
+  });
+
+  const endMutation = useMutation({
+    mutationFn: (id: number) => endSchedule(id),
+    onSuccess: () => {
+      setEnding(null);
+      refresh();
     },
   });
 
   const registerForm = (inSheet: boolean) => (
-    <RegisterScheduleForm
+    <ScheduleForm
       parentId={parentIdNum}
       inSheet={inSheet}
       onDone={() => {
         setSheetOpen(false);
-        queryClient.invalidateQueries({ queryKey });
-        queryClient.invalidateQueries({ queryKey: ['missedCount', userId] });
+        refresh();
       }}
       onCancel={closeSheet}
     />
   );
 
-  const schedules = schedulesQuery.data ?? [];
+  const schedules = (schedulesQuery.data ?? []).filter((s) => !s.ended);
+  const ended = (schedulesQuery.data ?? []).filter((s) => s.ended);
   const sorted = [...schedules].sort((a, b) => a.reminderTime.localeCompare(b.reminderTime));
 
   let main;
@@ -130,7 +145,8 @@ export function SchedulesPage() {
               key={schedule.id}
               schedule={schedule}
               onToggle={() => toggleMutation.mutate({ id: schedule.id, active: !schedule.active })}
-              onDelete={() => setDeleting(schedule)}
+              onEdit={() => setEditing(schedule)}
+              onEnd={() => setEnding(schedule)}
             />
           ))}
         </div>
@@ -153,7 +169,10 @@ export function SchedulesPage() {
         items={[{ label: '부모님', to: '/parents' }, { label: forbidden ? '접근 제한' : parentName ?? '복약 스케줄' }]}
       />
       <div className={`split ${showForm ? '' : 'split--single'}`}>
-        <div className="split__main">{main}</div>
+        <div className="split__main">
+          {main}
+          {ended.length > 0 && <EndedSchedules schedules={ended} onDelete={setDeleting} />}
+        </div>
         {showForm && <aside className="split__aside section">{registerForm(false)}</aside>}
       </div>
 
@@ -163,12 +182,50 @@ export function SchedulesPage() {
         </Sheet>
       )}
 
+      <Sheet open={editing !== null} onClose={closeEdit} labelledBy="edit-schedule-title">
+        {editing && (
+          <ScheduleForm
+            parentId={parentIdNum}
+            schedule={editing}
+            inSheet
+            onDone={() => {
+              setEditing(null);
+              refresh();
+            }}
+            onCancel={closeEdit}
+          />
+        )}
+      </Sheet>
+
+      <Sheet open={ending !== null} onClose={closeEnd} labelledBy="end-schedule-title">
+        {ending && (
+          <>
+            <h2 id="end-schedule-title">{ending.medName} 알림을 종료할까요?</h2>
+            <p>더 이상 알림을 보내지 않아요. 복용 이력은 ‘종료한 약’에 남아요. 잠시 쉬는 약이라면 알림만 꺼 두세요.</p>
+            {endMutation.isError && <p className="field__error">종료하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
+            <div className="sheet__actions">
+              <button
+                type="button"
+                className="btn btn--gray"
+                onClick={() => endMutation.mutate(ending.id)}
+                disabled={endMutation.isPending}
+              >
+                종료하기
+              </button>
+              <button type="button" className="btn btn--primary" onClick={closeEnd} data-autofocus>
+                그대로 두기
+              </button>
+            </div>
+          </>
+        )}
+      </Sheet>
+
       <Sheet open={deleting !== null} onClose={closeDelete} labelledBy="delete-schedule-title">
         {deleting && (
           <>
-            <h2 id="delete-schedule-title">{deleting.medName} 스케줄을 삭제할까요?</h2>
+            <h2 id="delete-schedule-title">{deleting.medName} 이력을 삭제할까요?</h2>
             <p>
-              복용 이력도 함께 지워지고 되돌릴 수 없어요. 잠시 쉬는 약이라면 알림만 꺼 두세요.
+              지금까지의 복용 이력이 <strong>모두 지워지고 되돌릴 수 없어요.</strong>
             </p>
             <div className="sheet__actions">
               <button
@@ -193,11 +250,13 @@ export function SchedulesPage() {
 function ScheduleItem({
   schedule,
   onToggle,
-  onDelete,
+  onEdit,
+  onEnd,
 }: {
   schedule: Schedule;
   onToggle: () => void;
-  onDelete: () => void;
+  onEdit: () => void;
+  onEnd: () => void;
 }) {
   const daysText = formatDays(schedule.daysOfWeek);
   return (
@@ -234,33 +293,76 @@ function ScheduleItem({
           복용 이력
           <ChevronRight />
         </Link>
-        <button type="button" className="item__delete" onClick={onDelete} aria-label={`${schedule.medName} 삭제`}>
-          삭제
-        </button>
+        <span className="item__actions">
+          <button type="button" className="item__delete" onClick={onEdit} aria-label={`${schedule.medName} 수정`}>
+            수정
+          </button>
+          <button type="button" className="item__delete" onClick={onEnd} aria-label={`${schedule.medName} 종료`}>
+            종료
+          </button>
+        </span>
       </div>
     </article>
   );
 }
 
-function RegisterScheduleForm({
+function EndedSchedules({ schedules, onDelete }: { schedules: Schedule[]; onDelete: (schedule: Schedule) => void }) {
+  return (
+    <details className="section ended">
+      <summary>종료한 약 {schedules.length}개</summary>
+      <ul>
+        {schedules.map((schedule) => (
+          <li key={schedule.id}>
+            <div className="item__text">
+              <strong>{schedule.medName}</strong>
+              <span className="item__sub">
+                {schedule.reminderTime} {formatDays(schedule.daysOfWeek)}
+              </span>
+            </div>
+            <Link to={`/schedules/${schedule.id}/logs`} className="item__logs" aria-label={`${schedule.medName} 복용 이력`}>
+              이력
+              <ChevronRight />
+            </Link>
+            <button
+              type="button"
+              className="item__delete"
+              onClick={() => onDelete(schedule)}
+              aria-label={`${schedule.medName} 삭제`}
+            >
+              삭제
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** 등록과 수정이 함께 쓰는 폼. schedule을 주면 그 값을 채우고 수정합니다. */
+function ScheduleForm({
   parentId,
+  schedule,
   inSheet,
   onDone,
   onCancel,
 }: {
   parentId: number;
+  schedule?: Schedule;
   inSheet: boolean;
   onDone: () => void;
   onCancel: () => void;
 }) {
   const id = useId();
-  const [medName, setMedName] = useState('');
-  const [reminderTime, setReminderTime] = useState('08:00');
-  const [days, setDays] = useState<string[]>([]);
+  const [medName, setMedName] = useState(schedule?.medName ?? '');
+  const [reminderTime, setReminderTime] = useState(schedule?.reminderTime ?? '08:00');
+  const [days, setDays] = useState<string[]>(schedule?.daysOfWeek ?? []);
   const [showNameError, setShowNameError] = useState(false);
 
   const mutation = useMutation({
-    mutationFn: () => registerSchedule(parentId, { medName: medName.trim(), reminderTime, daysOfWeek: days }),
+    mutationFn: () => {
+      const input = { medName: medName.trim(), reminderTime, daysOfWeek: days };
+      return schedule ? updateSchedule(schedule.id, input) : registerSchedule(parentId, input);
+    },
     onSuccess: () => {
       setMedName('');
       setReminderTime('08:00');
@@ -272,6 +374,12 @@ function RegisterScheduleForm({
 
   const nameMissing = medName.trim() === '';
   const noDays = days.length === 0;
+  const nameChanged = schedule !== undefined && !nameMissing && medName.trim() !== schedule.medName;
+  const timingChanged =
+    schedule !== undefined &&
+    (reminderTime !== schedule.reminderTime ||
+      days.length !== schedule.daysOfWeek.length ||
+      days.some((d) => !schedule.daysOfWeek.includes(d)));
 
   const toggleDay = (day: string) =>
     setDays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]));
@@ -293,14 +401,14 @@ function RegisterScheduleForm({
       disabled={noDays || mutation.isPending}
       aria-describedby={noDays ? `${id}-days` : undefined}
     >
-      등록하기
+      {schedule ? '저장하기' : '등록하기'}
     </button>
   );
 
   return (
     <form className="form" onSubmit={handleSubmit} noValidate>
-      <h2 className="form__title" id={inSheet ? 'add-schedule-title' : undefined}>
-        언제 어떤 약을 드시나요?
+      <h2 className="form__title" id={schedule ? 'edit-schedule-title' : inSheet ? 'add-schedule-title' : undefined}>
+        {schedule ? `${schedule.medName} 수정` : '언제 어떤 약을 드시나요?'}
       </h2>
       <div className="form__fields">
         <div className="field">
@@ -318,6 +426,11 @@ function RegisterScheduleForm({
           {showNameError && nameMissing && (
             <span className="field__error" id={`${id}-name-error`}>
               약 이름을 입력해 주세요
+            </span>
+          )}
+          {nameChanged && (
+            <span className="field__hint" role="status">
+              지난 이력의 이름도 함께 바뀌어요. 다른 약이라면 새로 등록해 주세요.
             </span>
           )}
         </div>
@@ -350,8 +463,13 @@ function RegisterScheduleForm({
         <p className={`form__summary ${noDays ? 'form__summary--missing' : ''}`} id={`${id}-days`} role="status">
           {noDays ? '요일을 하나 이상 골라 주세요' : `${formatDaysSentence(days)} ${reminderTime}에 알려드려요`}
         </p>
+        {timingChanged && !noDays && (
+          <p className="field__hint" role="status">
+            오늘 이미 드셨거나 답을 기다리는 중이면, 바뀐 알림은 내일부터 적용돼요.
+          </p>
+        )}
       </div>
-      {mutation.isError && <p className="field__error">등록하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
+      {mutation.isError && <p className="field__error">{schedule ? '저장' : '등록'}하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
       {inSheet ? (
         <div className="form__actions">
           <button type="button" className="btn btn--gray" onClick={onCancel}>

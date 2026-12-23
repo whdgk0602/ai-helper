@@ -137,7 +137,9 @@ export function LogsPage() {
           body={
             next
               ? `첫 알림은 ${next}에 보내요.\n부모님이 답하시면 여기에 쌓여요.`
-              : '알림이 꺼져 있어요.\n스케줄에서 알림을 켜면 기록이 쌓여요.'
+              : schedule?.ended
+                ? '알림을 종료한 약이에요.'
+                : '알림이 꺼져 있어요.\n스케줄에서 알림을 켜면 기록이 쌓여요.'
           }
         >
           {schedule && (
@@ -176,7 +178,7 @@ export function LogsPage() {
                 {schedule && (
                   <p>
                     {formatDays(schedule.daysOfWeek)} {schedule.reminderTime}
-                    {!schedule.active && ' · 알림 꺼짐'}
+                    {schedule.ended ? ' · 종료한 약' : !schedule.active && ' · 알림 꺼짐'}
                   </p>
                 )}
               </div>

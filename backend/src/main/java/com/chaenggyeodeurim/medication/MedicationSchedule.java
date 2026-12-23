@@ -53,6 +53,9 @@ public class MedicationSchedule {
     /** 등록하거나 다시 켠 시각(분 단위). 이보다 이른 예정은 보내지 않는다. 예전 스케줄은 null(제한 없음). */
     private LocalDateTime activeFrom;
 
+    /** 더 이상 먹지 않아 종료한 시각. 이력은 남기고 알림만 보내지 않는다. 진행 중이면 null. */
+    private LocalDateTime endedAt;
+
     protected MedicationSchedule() {
     }
 
@@ -86,6 +89,21 @@ public class MedicationSchedule {
 
     public void startFrom(LocalDateTime from) {
         this.activeFrom = from.truncatedTo(ChronoUnit.MINUTES);
+    }
+
+    public void change(String medName, LocalTime reminderTime, Set<DayOfWeek> daysOfWeek) {
+        this.medName = medName;
+        this.reminderTime = reminderTime;
+        this.daysOfWeek = new HashSet<>(daysOfWeek);
+    }
+
+    public void end(LocalDateTime endedAt) {
+        this.active = false;
+        this.endedAt = endedAt;
+    }
+
+    public boolean isEnded() {
+        return endedAt != null;
     }
 
     public LocalDateTime getActiveFrom() {

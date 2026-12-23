@@ -12,6 +12,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
@@ -121,5 +122,66 @@ class MedicationScheduleServiceTest {
         scheduleService.setActive(1L, false, 1L);
         scheduleService.setActive(1L, true, 1L);
         assertThat(schedule.getActiveFrom()).isNotNull();
+    }
+
+    private MedicationSchedule ownedSchedule() {
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(1L);
+        MedicationSchedule schedule = new MedicationSchedule(
+                new Parent(user, "엄마", null, null), "혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY));
+        when(scheduleRepository.findById(1L)).thenReturn(Optional.of(schedule));
+        return schedule;
+    }
+
+    private void todaysLogIs(MedicationLog log) {
+        when(logRepository.findByScheduleIdAndScheduledAtGreaterThanEqual(1L, LocalDate.now().atStartOfDay()))
+                .thenReturn(List.of(log));
+    }
+
+    @Test
+    void updateSchedule_nameOnly_doesNotRestartReminders() {
+        MedicationSchedule schedule = ownedSchedule();
+
+        scheduleService.updateSchedule(1L, "아침 혈압약", LocalTime.of(8, 0), Set.of(DayOfWeek.MONDAY), 1L);
+
+        assertThat(schedule.getMedName()).isEqualTo("아침 혈압약");
+        assertThat(schedule.getActiveFrom()).isNull();
+    }
+
+    @Test
+    void updateSchedule_newTime_startsTomorrowWhenAlreadyTakenToday() {
+        MedicationSchedule schedule = ownedSchedule();
+        MedicationLog taken = new MedicationLog(schedule, LocalDate.now().atTime(8, 0));
+        taken.markCompleted(LocalDate.now().atTime(8, 5));
+        todaysLogIs(taken);
+
+        scheduleService.updateSchedule(1L, "혈압약", LocalTime.of(20, 0), Set.of(DayOfWeek.MONDAY), 1L);
+
+        assertThat(schedule.getActiveFrom()).isEqualTo(LocalDate.now().plusDays(1).atStartOfDay());
+    }
+
+    @Test
+    void updateSchedule_newTime_startsTomorrowWhileWaitingForAnAnswer() {
+        MedicationSchedule schedule = ownedSchedule();
+        MedicationLog waiting = new MedicationLog(schedule, LocalDate.now().atTime(8, 0));
+        waiting.markNotificationSent(LocalDate.now().atTime(8, 0));
+        todaysLogIs(waiting);
+
+        scheduleService.updateSchedule(1L, "혈압약", LocalTime.of(20, 0), Set.of(DayOfWeek.MONDAY), 1L);
+
+        assertThat(schedule.getActiveFrom()).isEqualTo(LocalDate.now().plusDays(1).atStartOfDay());
+    }
+
+    @Test
+    void updateSchedule_newTime_canStillBeSentTodayWhenTheEarlierOneWasMissed() {
+        MedicationSchedule schedule = ownedSchedule();
+        MedicationLog missed = new MedicationLog(schedule, LocalDate.now().atTime(8, 0));
+        missed.markNotificationSent(LocalDate.now().atTime(8, 0));
+        missed.markMissed();
+        todaysLogIs(missed);
+
+        scheduleService.updateSchedule(1L, "혈압약", LocalTime.of(20, 0), Set.of(DayOfWeek.MONDAY), 1L);
+
+        assertThat(schedule.getActiveFrom()).isBefore(LocalDate.now().plusDays(1).atStartOfDay());
     }
 }

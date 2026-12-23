@@ -233,4 +233,86 @@ class MedicationScheduleControllerTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound());
     }
+
+    private MedicationSchedule saved(String kakaoId) {
+        User owner = userRepository.save(new User(kakaoId, "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(owner, "엄마", null, null));
+        return scheduleRepository.save(new MedicationSchedule(
+                parent, "혈압약", java.time.LocalTime.of(8, 0), Set.of(java.time.DayOfWeek.MONDAY)));
+    }
+
+    private String ownerToken(MedicationSchedule schedule) {
+        return "Bearer " + tokenService.issue(schedule.getParent().getUser().getId());
+    }
+
+    @Test
+    void updateSchedule_changesValuesAndKeepsLogs() throws Exception {
+        MedicationSchedule schedule = saved("kakao-sched-edit");
+        logRepository.save(new MedicationLog(schedule, java.time.LocalDateTime.of(2026, 8, 24, 8, 0)));
+
+        mockMvc.perform(patch("/api/schedules/" + schedule.getId())
+                        .header("Authorization", ownerToken(schedule))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new ScheduleRegisterRequest("아침 혈압약", "09:30", List.of("TUESDAY", "FRIDAY")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.medName").value("아침 혈압약"))
+                .andExpect(jsonPath("$.reminderTime").value("09:30"))
+                .andExpect(jsonPath("$.daysOfWeek.length()").value(2));
+
+        org.assertj.core.api.Assertions.assertThat(logRepository.findByScheduleId(schedule.getId())).hasSize(1);
+    }
+
+    @Test
+    void updateSchedule_rejectsOtherUsersAndInvalidInput() throws Exception {
+        MedicationSchedule schedule = saved("kakao-sched-edit-2");
+        String body = objectMapper.writeValueAsString(new ScheduleRegisterRequest("약", "09:30", List.of("TUESDAY")));
+
+        mockMvc.perform(patch("/api/schedules/" + schedule.getId())
+                        .header("Authorization", "Bearer " + tokenService.issue(schedule.getParent().getUser().getId() + 999))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/schedules/" + schedule.getId())
+                        .header("Authorization", ownerToken(schedule))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ScheduleRegisterRequest(" ", "09:30", List.of()))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void endSchedule_keepsLogsAndStopsFurtherChanges() throws Exception {
+        MedicationSchedule schedule = saved("kakao-sched-end");
+        logRepository.save(new MedicationLog(schedule, java.time.LocalDateTime.of(2026, 8, 24, 8, 0)));
+        String token = ownerToken(schedule);
+
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(post("/api/schedules/" + schedule.getId() + "/end").header("Authorization", token))
+                    .andExpect(status().isNoContent());
+        }
+
+        mockMvc.perform(get("/api/schedules/" + schedule.getId()).header("Authorization", token))
+                .andExpect(jsonPath("$.ended").value(true))
+                .andExpect(jsonPath("$.active").value(false));
+        mockMvc.perform(get("/api/parents/" + schedule.getParent().getId() + "/schedules").header("Authorization", token))
+                .andExpect(jsonPath("$[0].ended").value(true));
+        mockMvc.perform(get("/api/schedules/" + schedule.getId() + "/logs").header("Authorization", token))
+                .andExpect(jsonPath("$.length()").value(1));
+        mockMvc.perform(patch("/api/schedules/" + schedule.getId() + "/active").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ScheduleActiveRequest(true))))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(patch("/api/schedules/" + schedule.getId()).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ScheduleRegisterRequest("약", "09:30", List.of("TUESDAY")))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void endSchedule_asDifferentUser_returnsForbidden() throws Exception {
+        MedicationSchedule schedule = saved("kakao-sched-end-2");
+
+        mockMvc.perform(post("/api/schedules/" + schedule.getId() + "/end")
+                        .header("Authorization", "Bearer " + tokenService.issue(schedule.getParent().getUser().getId() + 999)))
+                .andExpect(status().isForbidden());
+    }
 }

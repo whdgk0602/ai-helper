@@ -231,12 +231,16 @@ function RegisterParentForm({
   );
 }
 
+/** 진행 중인 스케줄만 셉니다. 종료한 약까지 있는지는 hasAny로 구분합니다. */
 function useScheduleCount(parentId: number) {
   const query = useQuery({
     queryKey: ['schedules', parentId],
     queryFn: () => listSchedules(parentId),
   });
-  return query.data?.length ?? null;
+  return {
+    count: query.data ? query.data.filter((s) => !s.ended).length : null,
+    hasAny: (query.data?.length ?? 0) > 0,
+  };
 }
 
 function DeleteParentConfirm({
@@ -250,12 +254,12 @@ function DeleteParentConfirm({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const scheduleCount = useScheduleCount(parent.id);
+  const { count: scheduleCount, hasAny } = useScheduleCount(parent.id);
   return (
     <>
       <h2 id="delete-parent-title">{parent.name} 님을 삭제할까요?</h2>
       <p>
-        {scheduleCount !== null && scheduleCount > 0 ? `복약 스케줄 ${scheduleCount}개와 복용 이력이 ` : '등록한 정보가 '}
+        {scheduleCount ? `복약 스케줄 ${scheduleCount}개와 복용 이력이 ` : hasAny ? '종료한 약의 복용 이력까지 ' : '등록한 정보가 '}
         <strong>모두 지워지고 되돌릴 수 없어요.</strong> 부모님께 알림도 더 이상 가지 않아요.
       </p>
       <div className="sheet__actions">
@@ -271,7 +275,7 @@ function DeleteParentConfirm({
 }
 
 function ParentItem({ parent, parents, onDelete }: { parent: Parent; parents: Parent[]; onDelete: () => void }) {
-  const scheduleCount = useScheduleCount(parent.id);
+  const { count: scheduleCount } = useScheduleCount(parent.id);
 
   return (
     <article className="item" aria-label={parent.name}>

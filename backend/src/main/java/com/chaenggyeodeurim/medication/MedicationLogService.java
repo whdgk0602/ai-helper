@@ -98,8 +98,9 @@ public class MedicationLogService {
         List<MedicationLog> unanswered = logRepository.findUnanswered(userId, since);
         Long latestScheduleId = unanswered.isEmpty() ? null : unanswered.get(0).getSchedule().getId();
 
-        List<MedicationLog> todayLogs = logRepository.findBySchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
-                userId, now.toLocalDate().atStartOfDay());
+        List<MedicationLog> todayLogs = logRepository
+                .findBySchedule_Parent_User_IdAndSchedule_EndedAtIsNullAndScheduledAtGreaterThanEqual(
+                        userId, now.toLocalDate().atStartOfDay());
         Set<Long> loggedScheduleIds = todayLogs.stream()
                 .map(log -> log.getSchedule().getId())
                 .collect(Collectors.toSet());

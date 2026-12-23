@@ -146,4 +146,22 @@ class MedicationLogRepositoryTest {
 
         assertThat(logRepository.findUnanswered(owner.getId(), since)).containsExactly(latest, earlier);
     }
+
+    @Test
+    void summaryQueries_leaveOutEndedSchedules() {
+        MedicationSchedule schedule = createSchedule();
+        MedicationLog missed = new MedicationLog(schedule, LocalDateTime.of(2026, 8, 24, 8, 0));
+        missed.markNotificationSent(missed.getScheduledAt());
+        missed.markMissed();
+        logRepository.save(missed);
+        schedule.end(LocalDateTime.of(2026, 8, 24, 12, 0));
+        scheduleRepository.saveAndFlush(schedule);
+
+        Long userId = schedule.getParent().getUser().getId();
+        LocalDateTime since = LocalDateTime.of(2026, 8, 24, 0, 0);
+        assertThat(logRepository.findUnanswered(userId, since)).isEmpty();
+        assertThat(logRepository.findBySchedule_Parent_User_IdAndSchedule_EndedAtIsNullAndScheduledAtGreaterThanEqual(
+                userId, since)).isEmpty();
+        assertThat(logRepository.findByScheduleId(schedule.getId())).hasSize(1);
+    }
 }

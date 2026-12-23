@@ -29,13 +29,16 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
             select l from MedicationLog l join fetch l.schedule s
             where l.status = com.chaenggyeodeurim.medication.MedicationLogStatus.MISSED
               and l.notifiedAt is not null and l.sendFailureReason is null
-              and s.parent.user.id = :userId and l.scheduledAt >= :since
+              and s.endedAt is null and s.parent.user.id = :userId and l.scheduledAt >= :since
             order by l.scheduledAt desc
             """)
     List<MedicationLog> findUnanswered(@Param("userId") Long userId, @Param("since") LocalDateTime since);
 
     @EntityGraph(attributePaths = {"schedule"})
-    List<MedicationLog> findBySchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(Long userId, LocalDateTime since);
+    List<MedicationLog> findBySchedule_Parent_User_IdAndSchedule_EndedAtIsNullAndScheduledAtGreaterThanEqual(
+            Long userId, LocalDateTime since);
+
+    List<MedicationLog> findByScheduleIdAndScheduledAtGreaterThanEqual(Long scheduleId, LocalDateTime since);
 
     /** 한 메시지로 함께 보낸 기록들. 묶음은 발송 시각(notifiedAt)까지 같다. */
     @EntityGraph(attributePaths = {"schedule"})

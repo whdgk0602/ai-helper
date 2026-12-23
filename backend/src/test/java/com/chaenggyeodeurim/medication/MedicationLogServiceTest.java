@@ -230,7 +230,7 @@ class MedicationLogServiceTest {
         MedicationLog failed = new MedicationLog(cold, LocalDateTime.of(2026, 12, 22, 9, 0));
         failed.markNotificationFailed(LocalDateTime.of(2026, 12, 22, 9, 0), "카카오 연결 끊김");
         failed.markMissed(); // 1시간이 지나 마감돼도 발송 실패로 센다
-        when(logRepository.findBySchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
+        when(logRepository.findBySchedule_Parent_User_IdAndSchedule_EndedAtIsNullAndScheduledAtGreaterThanEqual(
                 1L, LocalDateTime.of(2026, 12, 22, 0, 0))).thenReturn(List.of(taken, failed));
         when(scheduleRepository.findByActiveTrueAndParent_User_Id(1L)).thenReturn(List.of(morning, evening, otherDay));
 

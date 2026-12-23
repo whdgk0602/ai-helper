@@ -6,6 +6,8 @@ export interface Schedule {
   reminderTime: string;
   daysOfWeek: string[];
   active: boolean;
+  /** 종료한 약. 알림은 가지 않고 이력만 남아 있습니다 */
+  ended?: boolean;
 }
 
 export interface ScheduleRegisterInput {
@@ -62,6 +64,18 @@ export function registerSchedule(parentId: number, input: ScheduleRegisterInput)
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+export function updateSchedule(scheduleId: number, input: ScheduleRegisterInput): Promise<Schedule> {
+  return apiRequest<Schedule>(`/schedules/${scheduleId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+/** 이력은 남기고 알림만 끝냅니다. 이력까지 지우는 것은 deleteSchedule입니다. */
+export function endSchedule(scheduleId: number): Promise<void> {
+  return apiRequest<void>(`/schedules/${scheduleId}/end`, { method: 'POST' });
 }
 
 export function setScheduleActive(scheduleId: number, active: boolean): Promise<void> {

@@ -80,6 +80,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .item__row > .item__delete { margin-top: -8px; }
 .item__link-btn { min-height: 50px; font-size: 16px; }
 .item__foot { display: flex; justify-content: space-between; margin: -4px 0 -8px; }
+.item__actions { display: flex; gap: 8px; }
 .item__logs { display: flex; align-items: center; gap: 2px; min-height: 44px; font-size: 15px; font-weight: 800; color: var(--color-brand); text-decoration: none; }
 .item__logs:hover { color: var(--color-brand-deep); }
 .tile { padding: 0 14px 0 18px; }
@@ -88,6 +89,14 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .item--med .week { gap: 6px; }
 .is-off .item__name { color: var(--color-ink-muted); }
 .is-off .item__row img { filter: grayscale(1); }
+
+/* ── 종료한 약 ─────────────────────────── */
+.ended summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 700; color: var(--color-ink-muted); cursor: pointer; }
+.ended summary::-webkit-details-marker { display: none; }
+.ended summary::after { content: '펼치기'; font-size: 15px; font-weight: 400; }
+.ended[open] summary::after { content: '접기'; }
+.ended ul { margin: 0; padding: 0; list-style: none; }
+.ended li { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--color-line); }
 
 /* ── 폼·시트 ───────────────────────────── */
 .form, .form__fields { display: flex; flex-direction: column; gap: 20px; }
@@ -99,6 +108,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .form p.form__summary { text-align: center; font-size: 16px; font-weight: 800; color: var(--color-brand-deep); }
 .form p.form__summary--missing { color: var(--color-ink-muted); }
 .form p.field__error { font-size: 15px; color: var(--color-failed); }
+.form .field__hint { font-size: 15px; line-height: 1.5; color: var(--color-ink-muted); }
 .legend { font-size: 15px; font-weight: 700; margin-bottom: 8px; padding: 0; }
 .sheet > p strong { color: var(--color-ink); }
 

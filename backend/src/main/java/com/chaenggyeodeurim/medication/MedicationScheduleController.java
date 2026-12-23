@@ -48,6 +48,20 @@ public class MedicationScheduleController {
         return scheduleService.getSchedule(id, AuthInterceptor.currentUserId(httpRequest));
     }
 
+    @PatchMapping("/api/schedules/{id}")
+    public ScheduleResponse update(@PathVariable Long id, @Valid @RequestBody ScheduleRegisterRequest request,
+                                   HttpServletRequest httpRequest) {
+        Set<DayOfWeek> days = request.daysOfWeek().stream().map(DayOfWeek::valueOf).collect(Collectors.toSet());
+        return ScheduleResponse.from(scheduleService.updateSchedule(id, request.medName(),
+                LocalTime.parse(request.reminderTime()), days, AuthInterceptor.currentUserId(httpRequest)));
+    }
+
+    @PostMapping("/api/schedules/{id}/end")
+    public ResponseEntity<Void> end(@PathVariable Long id, HttpServletRequest httpRequest) {
+        scheduleService.endSchedule(id, AuthInterceptor.currentUserId(httpRequest));
+        return ResponseEntity.noContent().build();
+    }
+
     @PatchMapping("/api/schedules/{id}/active")
     public ResponseEntity<Void> setActive(@PathVariable Long id, @Valid @RequestBody ScheduleActiveRequest request,
                                            HttpServletRequest httpRequest) {

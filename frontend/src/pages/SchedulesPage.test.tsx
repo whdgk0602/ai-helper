@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { renderRoute } from '../test/renderWithProviders';
 import { SchedulesPage } from './SchedulesPage';
 
-type S = { id: number; medName: string; reminderTime: string; daysOfWeek: string[]; active: boolean };
+type S = { id: number; medName: string; reminderTime: string; daysOfWeek: string[]; active: boolean; ended?: boolean };
 const ALL = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 const initial = (): S[] => [
   { id: 20, medName: '혈압약', reminderTime: '08:00', daysOfWeek: ALL, active: true },
@@ -30,6 +30,15 @@ const server = setupServer(
     const body = (await request.json()) as { active: boolean };
     schedules = schedules.map((s) => (s.id === Number(params.id) ? { ...s, active: body.active } : s));
     return new HttpResponse(null, { status: 200 });
+  }),
+  http.patch('/api/schedules/:id', async ({ params, request }) => {
+    const body = (await request.json()) as Omit<S, 'id' | 'active'>;
+    schedules = schedules.map((s) => (s.id === Number(params.id) ? { ...s, ...body } : s));
+    return HttpResponse.json(schedules.find((s) => s.id === Number(params.id)));
+  }),
+  http.post('/api/schedules/:id/end', ({ params }) => {
+    schedules = schedules.map((s) => (s.id === Number(params.id) ? { ...s, active: false, ended: true } : s));
+    return new HttpResponse(null, { status: 204 });
   }),
   http.delete('/api/schedules/:id', ({ params }) => {
     schedules = schedules.filter((s) => s.id !== Number(params.id));
@@ -137,23 +146,71 @@ describe('SchedulesPage', () => {
     try {
       const user = userEvent.setup();
       renderPage();
-      await user.click(await screen.findByRole('button', { name: '혈압약 삭제' }));
+      await user.click(await screen.findByRole('button', { name: '혈압약 종료' }));
       expect(screen.getByRole('button', { name: '그대로 두기' })).toHaveFocus();
     } finally {
       HTMLDialogElement.prototype.showModal = original;
     }
   });
 
-  it('deletes a schedule after confirmation', async () => {
+  it('edits a schedule with the current values filled in', async () => {
     const user = userEvent.setup();
     renderPage();
-    const bp = await screen.findByRole('article', { name: '혈압약' });
+    await user.click(await screen.findByRole('button', { name: '감기약 수정' }));
 
-    await user.click(within(bp).getByRole('button', { name: '혈압약 삭제' }));
-    const sheet = screen.getByRole('dialog', { name: '혈압약 스케줄을 삭제할까요?' });
+    const sheet = screen.getByRole('dialog', { name: '감기약 수정' });
+    const name = within(sheet).getByLabelText('약 이름');
+    expect(name).toHaveValue('감기약');
+    expect(within(sheet).getByLabelText('알림 시각')).toHaveValue('19:00');
+    expect(within(sheet).getByRole('button', { name: '수' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(sheet).queryByText(/내일부터/)).not.toBeInTheDocument();
+
+    await user.clear(name);
+    await user.type(name, '저녁 감기약');
+    expect(within(sheet).getByText(/다른 약이라면 새로 등록해 주세요/)).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: '수' }));
+    expect(within(sheet).getByText(/내일부터 적용돼요/)).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: '저장하기' }));
+
+    const edited = await screen.findByRole('article', { name: '저녁 감기약' });
+    expect(within(edited).getByText('월·금')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '감기약 수정' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the edit form open with a message when saving fails', async () => {
+    server.use(http.patch('/api/schedules/:id', () => new HttpResponse(null, { status: 500 })));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '감기약 수정' }));
+    await user.click(screen.getByRole('button', { name: '저장하기' }));
+    expect(await screen.findByText(/저장하지 못했어요/)).toBeInTheDocument();
+  });
+
+  it('ends a schedule and keeps its history under "종료한 약"', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '혈압약 종료' }));
+    const sheet = screen.getByRole('dialog', { name: '혈압약 알림을 종료할까요?' });
+    await user.click(within(sheet).getByRole('button', { name: '종료하기' }));
+
+    expect(await screen.findByText('종료한 약 1개')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: '혈압약' })).not.toBeInTheDocument();
+    expect(screen.getByText('복약 스케줄 1개')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '혈압약 복용 이력' })).toHaveAttribute('href', '/schedules/20/logs');
+  });
+
+  it('permanently deletes an ended schedule after confirmation', async () => {
+    schedules = [{ ...initial()[0], active: false, ended: true }];
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText('아직 등록한 약이 없어요')).toBeInTheDocument();
+
+    await user.click(screen.getByText('종료한 약 1개'));
+    await user.click(screen.getByRole('button', { name: '혈압약 삭제' }));
+    const sheet = screen.getByRole('dialog', { name: '혈압약 이력을 삭제할까요?' });
     await user.click(within(sheet).getByRole('button', { name: '삭제하기' }));
 
-    await waitFor(() => expect(screen.queryByRole('article', { name: '혈압약' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('종료한 약 1개')).not.toBeInTheDocument());
   });
 
   it('shows the empty state', async () => {
