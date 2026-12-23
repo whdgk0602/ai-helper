@@ -6,7 +6,7 @@ import { useIsDesktop } from './ui';
 
 export function AppLayout() {
   const { user, logout } = useAuth();
-  // 부모님 목록(B)은 본문에 큰 띠를 직접 그립니다. 나머지 화면은 모바일 얇은 띠, 데스크톱 헤더 버튼입니다.
+  // 부모님 목록(B)은 본문에 큰 안내를 직접 그립니다. 나머지 화면은 모바일 얇은 띠, 데스크톱 헤더 버튼입니다.
   const onParentsList = useMatch('/parents') !== null;
   const isDesktop = useIsDesktop();
 
@@ -15,7 +15,7 @@ export function AppLayout() {
       <header className="app-header">
         <div className="app-header__inner">
           <Link to="/parents" className="brand">
-            <BrandMark size={28} />
+            <BrandMark />
             챙겨드림
           </Link>
           <div className="app-header__right">
@@ -28,11 +28,7 @@ export function AppLayout() {
         </div>
       </header>
 
-      {!onParentsList && !isDesktop && (
-        <div className="band-slot--slim">
-          <MissedBand variant="slim" />
-        </div>
-      )}
+      {!onParentsList && !isDesktop && <MissedBand variant="slim" />}
 
       <main className="page">
         <Outlet />

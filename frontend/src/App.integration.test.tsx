@@ -9,7 +9,7 @@ const server = setupServer(
     HttpResponse.json([{ id: 10, name: '엄마', kakaoTestUserId: null, phone: null, kakaoLinked: true }])
   ),
   http.get('/api/parents/10/schedules', () => HttpResponse.json([])),
-  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: 0, latestScheduleId: null }))
+  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: 0, latestScheduleId: null, todayTotal: 1, todayCompleted: 1, todayFailed: 0 }))
 );
 
 beforeAll(() => server.listen());
@@ -31,7 +31,7 @@ describe('App integration', () => {
     render(<App />);
 
     await waitFor(() => expect(screen.getByRole('article', { name: '엄마' })).toBeInTheDocument());
-    expect(screen.getByRole('heading', { name: '부모님 1분' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '부모님 1' })).toBeInTheDocument();
     expect(screen.getByText('김보호 님')).toBeInTheDocument();
   });
 

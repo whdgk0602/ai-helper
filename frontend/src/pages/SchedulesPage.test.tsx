@@ -35,7 +35,7 @@ const server = setupServer(
     schedules = schedules.filter((s) => s.id !== Number(params.id));
     return new HttpResponse(null, { status: 204 });
   }),
-  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: 0, latestScheduleId: null }))
+  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: 0, latestScheduleId: null, todayTotal: 1, todayCompleted: 1, todayFailed: 0 }))
 );
 
 beforeAll(() => server.listen());
@@ -63,7 +63,7 @@ describe('SchedulesPage', () => {
     const cold = screen.getByRole('article', { name: '감기약' });
     expect(within(cold).getByText('월·수·금')).toBeInTheDocument();
     expect(within(cold).getByText('꺼짐')).toBeInTheDocument();
-    expect(cold).toHaveClass('card--inactive');
+    expect(cold).toHaveClass('is-off');
     expect(within(cold).getByRole('link', { name: /복용 이력/ })).toHaveAttribute('href', '/schedules/21/logs');
   });
 
@@ -71,7 +71,7 @@ describe('SchedulesPage', () => {
     renderPage();
     const nav = screen.getByRole('navigation', { name: '현재 위치' });
     expect(await within(nav).findByText('김영숙')).toHaveAttribute('aria-current', 'page');
-    expect(within(nav).getByRole('link', { name: '부모님 목록(으)로 돌아가기' })).toHaveAttribute('href', '/parents');
+    expect(within(nav).getByRole('link', { name: '뒤로 가기' })).toHaveAttribute('href', '/parents');
   });
 
   it('registers a schedule; register stays disabled until a day is picked', async () => {
@@ -80,7 +80,7 @@ describe('SchedulesPage', () => {
     await screen.findByRole('article', { name: '혈압약' });
 
     await user.click(screen.getByRole('button', { name: '스케줄 등록' }));
-    const sheet = screen.getByRole('dialog', { name: '스케줄 등록' });
+    const sheet = screen.getByRole('dialog', { name: '언제 어떤 약을 드시나요?' });
     await user.type(within(sheet).getByLabelText('약 이름'), '관절 영양제');
     expect(within(sheet).getByText('요일을 하나 이상 골라 주세요')).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: '등록하기' })).toBeDisabled();
@@ -89,7 +89,7 @@ describe('SchedulesPage', () => {
       await user.click(within(sheet).getByRole('button', { name: day }));
     }
     expect(within(sheet).getByRole('button', { name: '월' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(sheet).getByText('매주 월·수·금 08:00에 알려드려요')).toBeInTheDocument();
+    expect(within(sheet).getByText('월·수·금요일 08:00에 알려드려요')).toBeInTheDocument();
 
     await user.click(within(sheet).getByRole('button', { name: '등록하기' }));
 
@@ -118,6 +118,30 @@ describe('SchedulesPage', () => {
     await waitFor(() =>
       expect(screen.getByRole('switch', { name: '혈압약 알림' })).toHaveAttribute('aria-checked', 'true')
     );
+  });
+
+  it('shows a single day as "매주 토요일"', async () => {
+    schedules = [{ id: 30, medName: '골다공증약', reminderTime: '07:30', daysOfWeek: ['SATURDAY'], active: true }];
+    renderPage();
+    const med = await screen.findByRole('article', { name: '골다공증약' });
+    expect(within(med).getByText('매주 토요일')).toBeInTheDocument();
+  });
+
+  it('focuses "그대로 두기" when the delete sheet opens', async () => {
+    // 실제 브라우저의 showModal()은 첫 번째 버튼(삭제하기)에 초점을 줍니다. 그 동작을 흉내 냅니다.
+    const original = HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+      this.querySelector('button')?.focus();
+    };
+    try {
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: '혈압약 삭제' }));
+      expect(screen.getByRole('button', { name: '그대로 두기' })).toHaveFocus();
+    } finally {
+      HTMLDialogElement.prototype.showModal = original;
+    }
   });
 
   it('deletes a schedule after confirmation', async () => {

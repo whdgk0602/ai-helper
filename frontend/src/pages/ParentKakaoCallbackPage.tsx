@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { linkParentKakao } from '../api/parents';
 import { buildKakaoAuthorizeUrl, parentLinkCallbackRedirectUri } from '../auth/kakao';
-import { BrandMark, PersonIcon } from '../components/Icons';
-import { BareScreen, Pillbox, StateView } from '../components/ui';
+import { HappyMandarin, WorriedMandarin } from '../components/Illustrations';
+import { BareScreen, StateView } from '../components/ui';
 
 export function ParentKakaoCallbackPage() {
   const [searchParams] = useSearchParams();
@@ -27,9 +27,9 @@ export function ParentKakaoCallbackPage() {
     return (
       <BareScreen brand={false}>
         <StateView
-          illustration={<Pillbox mark="no-signal" />}
+          illustration={<WorriedMandarin />}
           title="연동하지 못했어요"
-          body={`${error}\n카카오 동의 화면이 중간에 닫혔거나 연결이 잠시 끊겼을 수 있어요.\n등록한 부모님 정보는 그대로 있어요.`}
+          body={`${error}\n카카오 동의 화면이 닫혔거나\n연결이 잠시 끊겼을 수 있어요.\n등록한 부모님 정보는 그대로예요.`}
         >
           {parentId && (
             <button
@@ -40,7 +40,7 @@ export function ParentKakaoCallbackPage() {
               다시 연동하기
             </button>
           )}
-          <Link to="/parents" className="btn btn--ghost btn--block">
+          <Link to="/parents" className="btn btn--text btn--block">
             부모님 목록으로
           </Link>
         </StateView>
@@ -54,16 +54,11 @@ export function ParentKakaoCallbackPage() {
         live
         illustration={
           <div className="linking" aria-hidden="true">
-            <span className="linking__tile">
-              <BrandMark size={44} />
-            </span>
+            <HappyMandarin />
             <span className="linking__dots">
               <span />
               <span />
               <span />
-            </span>
-            <span className="linking__tile linking__tile--light">
-              <PersonIcon size={38} />
             </span>
           </div>
         }
@@ -74,7 +69,7 @@ export function ParentKakaoCallbackPage() {
             연동하고 있어요
           </>
         }
-        body={'잠시만 기다려 주세요.\n끝나면 부모님 목록으로 이동해요.'}
+        body="끝나면 부모님 목록으로 이동해요."
       />
     </BareScreen>
   );

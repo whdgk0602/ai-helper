@@ -5,7 +5,16 @@ import { listLogs, LogStatus, MedicationLog, resolveStatus, STATUS_LABELS } from
 import { DAYS_OF_WEEK, formatDays, getSchedule, ScheduleDetail } from '../api/schedules';
 import { useAuth } from '../auth/AuthContext';
 import { StatusIcon } from '../components/Icons';
-import { Breadcrumbs, CardSkeleton, isForbidden, Pillbox, QueryErrorView, StateView } from '../components/ui';
+import { EmptyPicture, MedIcon } from '../components/Illustrations';
+import {
+  Breadcrumbs,
+  isForbidden,
+  QueryErrorView,
+  Skeleton,
+  SkeletonRow,
+  SkeletonWeek,
+  StateView,
+} from '../components/ui';
 
 const PAGE_SIZE = 7;
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
@@ -35,8 +44,8 @@ function addDays(d: Date, n: number): Date {
 function dateLabel(key: string, todayKey: string): string {
   const d = fromKey(key);
   const base = `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAY[d.getDay()]}`;
-  if (key === todayKey) return `오늘 · ${base}`;
-  if (key === toKey(addDays(fromKey(todayKey), -1))) return `어제 · ${base}`;
+  if (key === todayKey) return `오늘 ${base}`;
+  if (key === toKey(addDays(fromKey(todayKey), -1))) return `어제 ${base}`;
   return base;
 }
 
@@ -66,34 +75,27 @@ export function LogsPage() {
 
   const schedule = scheduleQuery.data;
   const crumbs = [
-    { label: '부모님 목록', to: '/parents' },
-    {
-      label: schedule?.parentName ?? '부모님',
-      to: schedule ? `/parents/${schedule.parentId}/schedules` : undefined,
-    },
+    { label: '부모님', to: '/parents' },
+    ...(schedule ? [{ label: schedule.parentName, to: `/parents/${schedule.parentId}/schedules` }] : []),
     { label: schedule?.medName ?? '복용 이력' },
   ];
 
   const error = isForbidden(scheduleQuery.error) ? scheduleQuery.error : logsQuery.error;
-  const heading = schedule && (
-    <div>
-      <h1 className="page-title">{schedule.medName} 복용 이력</h1>
-      <p className="page-sub">
-        {formatDays(schedule.daysOfWeek)} {schedule.reminderTime}
-        {!schedule.active && ' · 알림 꺼짐'}
-      </p>
-    </div>
-  );
 
   if (logsQuery.isLoading) {
     return (
       <>
         <Breadcrumbs items={crumbs} />
-        <p className="text-muted" role="status">
-          복용 이력을 불러오고 있어요
-        </p>
-        <CardSkeleton lines={3} />
-        <CardSkeleton lines={5} />
+        <section className="section section--fill loading">
+          <p className="text-muted" role="status">
+            복용 이력을 불러오고 있어요
+          </p>
+          <SkeletonWeek height={40} />
+          <Skeleton height={54} radius={16} />
+          <SkeletonRow />
+          <SkeletonRow />
+          <SkeletonRow />
+        </section>
       </>
     );
   }
@@ -130,16 +132,16 @@ export function LogsPage() {
       <>
         <Breadcrumbs items={crumbs} />
         <StateView
-          illustration={<Pillbox mark="pill" />}
+          illustration={<EmptyPicture />}
           title="아직 기록이 없어요"
           body={
             next
-              ? `첫 알림은 ${next}에 보내요.\n부모님이 버튼을 누르시면 여기에 쌓여요.`
+              ? `첫 알림은 ${next}에 보내요.\n부모님이 답하시면 여기에 쌓여요.`
               : '알림이 꺼져 있어요.\n스케줄에서 알림을 켜면 기록이 쌓여요.'
           }
         >
           {schedule && (
-            <Link to={`/parents/${schedule.parentId}/schedules`} className="btn btn--secondary btn--block">
+            <Link to={`/parents/${schedule.parentId}/schedules`} className="btn btn--soft btn--block">
               스케줄 보기
             </Link>
           )}
@@ -165,81 +167,86 @@ export function LogsPage() {
     <>
       <Breadcrumbs items={crumbs} />
       <div className="split split--logs">
-        <div className="split__aside" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {heading}
-          <WeekCard weekKeys={weekKeys} statusByDay={statusByDay} counts={{
-            missed: countOf('missed'),
-            failed: countOf('failed'),
-            taken: countOf('taken'),
-          }} />
+        <div className="split__aside">
+          <section className="section week-section">
+            <div className="page-head">
+              <MedIcon size={52} />
+              <div>
+                <h1>{schedule?.medName ?? '복용 이력'}</h1>
+                {schedule && (
+                  <p>
+                    {formatDays(schedule.daysOfWeek)} {schedule.reminderTime}
+                    {!schedule.active && ' · 알림 꺼짐'}
+                  </p>
+                )}
+              </div>
+            </div>
+            <WeekSummary
+              weekKeys={weekKeys}
+              statusByDay={statusByDay}
+              counts={{ taken: countOf('taken'), missed: countOf('missed'), failed: countOf('failed') }}
+            />
+          </section>
         </div>
         <div className="split__main">
-          <ol className="card timeline" aria-label="복용 기록 (최신순)">
-            {visible.map((log) => (
-              <TimelineItem key={log.id} log={log} todayKey={todayKey} />
-            ))}
-          </ol>
-          {visibleCount < logs.length && (
-            <button
-              type="button"
-              className="btn btn--secondary btn--block"
-              onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-            >
-              이전 기록 더 보기
-            </button>
-          )}
+          <section className="section section--fill timeline-section">
+            <ol className="timeline" aria-label="복용 기록 (최신순)">
+              {visible.map((log) => (
+                <TimelineItem key={log.id} log={log} todayKey={todayKey} />
+              ))}
+            </ol>
+            {visibleCount < logs.length && (
+              <button
+                type="button"
+                className="btn btn--gray btn--block"
+                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+              >
+                이전 기록 더 보기
+              </button>
+            )}
+          </section>
         </div>
       </div>
     </>
   );
 }
 
-function WeekCard({
+const COUNT_LABELS = { taken: '완료', missed: '미응답', failed: '실패' } as const;
+
+function WeekSummary({
   weekKeys,
   statusByDay,
   counts,
 }: {
   weekKeys: string[];
   statusByDay: Map<string, LogStatus>;
-  counts: { missed: number; failed: number; taken: number };
+  counts: Record<keyof typeof COUNT_LABELS, number>;
 }) {
-  const description = weekKeys
-    .map((key) => {
-      const status = statusByDay.get(key);
-      return `${WEEKDAY[fromKey(key).getDay()]} ${status ? STATUS_LABELS[status] : '알림 없음'}`;
-    })
-    .join(', ');
+  const days = weekKeys.map((key, i) => ({
+    key,
+    today: i === weekKeys.length - 1,
+    label: i === weekKeys.length - 1 ? '오늘' : WEEKDAY[fromKey(key).getDay()],
+    status: statusByDay.get(key),
+  }));
+  const description = days.map((d) => `${d.label} ${d.status ? STATUS_LABELS[d.status] : '알림 없음'}`).join(', ');
 
   return (
-    <section className="card week-card" aria-labelledby="week-title">
-      <h2 className="week-card__title" id="week-title">
-        최근 7일
-      </h2>
+    <section className="week-summary" aria-labelledby="week-title">
+      <h2 id="week-title">최근 7일</h2>
       <div className="week" role="img" aria-label={`최근 7일: ${description}`}>
-        {weekKeys.map((key) => {
-          const d = fromKey(key);
-          const status = statusByDay.get(key);
-          return (
-            <div key={key} className="compartment" data-status={status ?? 'none'}>
-              <span>{WEEKDAY[d.getDay()]}</span>
-              <span className="compartment__date">{d.getDate()}</span>
-              {status ? <StatusIcon status={status} size={22} onDark={status === 'missed'} /> : <span />}
-            </div>
-          );
-        })}
+        {days.map((d) => (
+          <div key={d.key} className={`day-result ${d.today ? 'day-result--today' : ''}`}>
+            {d.label}
+            {d.status && <StatusIcon status={d.status} size={36} />}
+          </div>
+        ))}
       </div>
       {/* 대기중은 요약 건수에 넣지 않습니다(디자인 README 4번) */}
-      <dl className="week-summary">
-        {(['missed', 'failed', 'taken'] as const).map((status) => (
+      <dl className="week-counts">
+        {(['taken', 'missed', 'failed'] as const).map((status) => (
           <div key={status} data-status={status}>
-            <dt className="week-summary__label">
-              <StatusIcon status={status} size={20} />
-              {status === 'missed' ? '미응답' : status === 'failed' ? '실패' : '완료'}
-            </dt>
-            <dd className="week-summary__value" style={{ margin: 0 }}>
-              {counts[status]}
-              <small>건</small>
-            </dd>
+            <dt>{COUNT_LABELS[status]}</dt>
+            <dd>{counts[status]}건</dd>
           </div>
         ))}
       </dl>
@@ -257,32 +264,24 @@ function TimelineItem({ log, todayKey }: { log: MedicationLog; todayKey: string 
   return (
     <li className="timeline__item" data-status={status}>
       <span className="timeline__icon">
-        <StatusIcon status={status} size={26} />
+        <StatusIcon status={status} size={32} />
       </span>
       <div className="timeline__content">
-        <div className="timeline__body">
-          <div className="timeline__head">
-            <span className="timeline__date">{dateLabel(datePart(log.scheduledAt), todayKey)}</span>
-            <span className="badge" data-status={status}>
-              <StatusIcon status={status} size={18} onDark={status === 'missed'} />
-              {STATUS_LABELS[status]}
-            </span>
-          </div>
-          <div>
-            <p className="timeline__meta">
-              <span>
-                예정 <b>{timePart(log.scheduledAt)}</b>
-              </span>
-              {status === 'taken' && log.respondedAt && (
-                <span>
-                  응답 <b>{timePart(log.respondedAt)}</b>
-                  {datePart(log.respondedAt) !== datePart(log.scheduledAt) && ` (${dateLabel(datePart(log.respondedAt), todayKey)})`}
-                </span>
-              )}
-            </p>
-            {note && <p className="timeline__note">{note}</p>}
-          </div>
+        <div className="timeline__head">
+          <strong className="timeline__status">{STATUS_LABELS[status]}</strong>
+          <span className="timeline__date">{dateLabel(datePart(log.scheduledAt), todayKey)}</span>
         </div>
+        <p>
+          예정 {timePart(log.scheduledAt)}
+          {status === 'taken' && log.respondedAt && (
+            <>
+              {' · 응답 '}
+              <b>{timePart(log.respondedAt)}</b>
+              {datePart(log.respondedAt) !== datePart(log.scheduledAt) && ` (${dateLabel(datePart(log.respondedAt), todayKey)})`}
+            </>
+          )}
+        </p>
+        {note && <p className="timeline__note">{note}</p>}
       </div>
     </li>
   );

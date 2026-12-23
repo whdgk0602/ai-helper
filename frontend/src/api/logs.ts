@@ -30,6 +30,19 @@ export interface MissedSummary {
   count: number;
   /** 가장 최근 미응답이 있는 스케줄. 미응답 띠를 누르면 이 스케줄의 이력으로 갑니다 */
   latestScheduleId: number | null;
+  /** 오늘 예정된 전체 건수. 아직 시각이 안 된 약도 포함합니다 */
+  todayTotal: number;
+  todayCompleted: number;
+  todayFailed: number;
+}
+
+export type TodayState = 'done' | 'waiting' | 'failed' | 'none';
+
+/** 미응답이 0건일 때의 오늘 상태. 'done'(모두 확인)은 오늘 예정이 전부 복용 완료일 때만입니다. */
+export function resolveToday(summary: MissedSummary): TodayState {
+  if (summary.todayFailed > 0) return 'failed';
+  if (summary.todayTotal === 0) return 'none';
+  return summary.todayCompleted === summary.todayTotal ? 'done' : 'waiting';
 }
 
 export function listLogs(scheduleId: number): Promise<MedicationLog[]> {

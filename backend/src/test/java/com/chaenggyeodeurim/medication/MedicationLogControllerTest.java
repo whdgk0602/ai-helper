@@ -141,6 +141,26 @@ class MedicationLogControllerTest {
     }
 
     @Test
+    void missedLogsCount_includesTodaysProgress() throws Exception {
+        User user = userRepository.save(new User("kakao-log-ctrl-7", "자녀A", "a@example.com"));
+        Parent parent = parentRepository.save(new Parent(user, "엄마", "kakao-test-7", "010-0000-0000"));
+        MedicationSchedule taken = scheduleRepository.save(
+                new MedicationSchedule(parent, "혈압약", LocalTime.of(0, 0), Set.of(DayOfWeek.values())));
+        scheduleRepository.save(
+                new MedicationSchedule(parent, "영양제", LocalTime.of(23, 59), Set.of(DayOfWeek.values())));
+        MedicationLog log = new MedicationLog(taken, java.time.LocalDate.now().atStartOfDay());
+        log.markCompleted(LocalDateTime.now());
+        logRepository.save(log);
+
+        mockMvc.perform(get("/api/users/" + user.getId() + "/missed-logs-count")
+                        .header("Authorization", "Bearer " + tokenService.issue(user.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.todayTotal").value(2))
+                .andExpect(jsonPath("$.todayCompleted").value(1))
+                .andExpect(jsonPath("$.todayFailed").value(0));
+    }
+
+    @Test
     void confirmForUnknownLog_returnsNotFoundPage() throws Exception {
         mockMvc.perform(get("/api/logs/999999/confirm").param("token", "any"))
                 .andExpect(status().isNotFound())

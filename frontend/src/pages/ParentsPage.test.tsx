@@ -13,7 +13,10 @@ const initial = (): P[] => [
 ];
 let parents = initial();
 let nextId = 12;
-let missed = { count: 0, latestScheduleId: null as number | null };
+const noMissed = () => ({
+  count: 0, latestScheduleId: null as number | null, todayTotal: 1, todayCompleted: 1, todayFailed: 0,
+});
+let missed = noMissed();
 
 const server = setupServer(
   http.get('/api/users/1/parents', () => HttpResponse.json([...parents])),
@@ -42,7 +45,7 @@ afterEach(() => {
   server.resetHandlers();
   parents = initial();
   nextId = 12;
-  missed = { count: 0, latestScheduleId: null };
+  missed = noMissed();
 });
 afterAll(() => server.close());
 
@@ -57,17 +60,26 @@ describe('ParentsPage', () => {
     const kim = await screen.findByRole('article', { name: '김영숙' });
     expect(within(kim).getByText('010-1234-5678')).toBeInTheDocument();
     expect(within(kim).getByText('카카오 연동됨')).toBeInTheDocument();
-    expect(await within(kim).findByText('복약 스케줄 2개')).toBeInTheDocument();
+    expect(await within(kim).findByRole('link', { name: '복약 스케줄 2개' })).toBeInTheDocument();
 
     const park = screen.getByRole('article', { name: '박정호' });
     expect(within(park).getByText('전화번호 없음')).toBeInTheDocument();
     expect(within(park).getByText('카카오 미연동')).toBeInTheDocument();
     expect(within(park).getByRole('button', { name: '카카오 계정 연동하기' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '부모님 2분' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '부모님 2' })).toBeInTheDocument();
+  });
+
+  it('gives parents rotating icons in registration order', async () => {
+    renderPage();
+    const kim = await screen.findByRole('article', { name: '김영숙' });
+    const park = screen.getByRole('article', { name: '박정호' });
+    const src = (el: HTMLElement) => el.querySelector('img')!.getAttribute('src');
+    expect(src(kim)).toBeTruthy();
+    expect(src(kim)).not.toBe(src(park));
   });
 
   it('shows the large missed band linking to the latest missed schedule', async () => {
-    missed = { count: 1, latestScheduleId: 7 };
+    missed = { ...noMissed(), count: 1, latestScheduleId: 7 };
     renderPage();
 
     const band = await screen.findByRole('link', { name: /미응답 1건/ });
@@ -77,6 +89,18 @@ describe('ParentsPage', () => {
   it('shows the all-clear band when there is nothing missed', async () => {
     renderPage();
     expect(await screen.findByText('오늘 예정된 복약 모두 확인')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['남은 약이 있을 때', { todayTotal: 3, todayCompleted: 1 }, '오늘 3번 중 1번 완료'],
+    ['발송에 실패했을 때', { todayTotal: 2, todayCompleted: 1, todayFailed: 1 }, '발송 실패 1건'],
+    ['예정이 없을 때', { todayTotal: 0, todayCompleted: 0 }, '오늘 예정된 복약 없음'],
+  ])('does not claim everything was taken: %s', async (_name, today, expected) => {
+    missed = { ...noMissed(), ...today };
+    renderPage();
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(screen.queryByText(/다 챙겨 드셨어요/)).not.toBeInTheDocument();
+    expect(screen.queryByText('오늘 예정된 복약 모두 확인')).not.toBeInTheDocument();
   });
 
   it('hides the band instead of claiming all-clear when the count fails to load', async () => {
@@ -94,7 +118,7 @@ describe('ParentsPage', () => {
     await screen.findByRole('article', { name: '김영숙' });
 
     await user.click(screen.getByRole('button', { name: '부모님 등록' }));
-    const sheet = screen.getByRole('dialog', { name: '부모님 등록' });
+    const sheet = screen.getByRole('dialog', { name: '어떤 분을 챙겨드릴까요?' });
     await user.click(within(sheet).getByRole('button', { name: '등록하기' }));
     expect(within(sheet).getByText('이름을 입력해 주세요')).toBeInTheDocument();
     expect(within(sheet).getByLabelText(/이름/)).toHaveAttribute('aria-invalid', 'true');
@@ -111,7 +135,7 @@ describe('ParentsPage', () => {
     const user = userEvent.setup();
     renderPage();
     const kim = await screen.findByRole('article', { name: '김영숙' });
-    await within(kim).findByText('복약 스케줄 2개');
+    await within(kim).findByRole('link', { name: '복약 스케줄 2개' });
 
     await user.click(within(kim).getByRole('button', { name: '김영숙 삭제' }));
     const sheet = screen.getByRole('dialog', { name: '김영숙 님을 삭제할까요?' });
@@ -138,7 +162,7 @@ describe('ParentsPage', () => {
   it('shows the empty state when no parents are registered', async () => {
     parents = [];
     renderPage();
-    expect(await screen.findByText(/첫 번째 부모님을/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '어떤 분을 챙겨드릴까요?' })).toBeInTheDocument();
   });
 
   it('shows a retryable error when the list fails to load', async () => {

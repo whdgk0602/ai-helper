@@ -143,7 +143,7 @@ npm test   # 테스트 실행
 ## 프로젝트 구조
 
 ```
-project003/
+changgyeodream/
 ├── docs/
 │   ├── PRD.md                          # 제품 요구사항 정의서
 │   └── superpowers/specs/              # 상세 설계 문서

@@ -28,7 +28,7 @@ let logs: unknown[] = recentLogs;
 const server = setupServer(
   http.get('/api/schedules/20', () => HttpResponse.json(schedule)),
   http.get('/api/schedules/20/logs', () => HttpResponse.json(logs)),
-  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: 1, latestScheduleId: 20 }))
+  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: 1, latestScheduleId: 20, todayTotal: 1, todayCompleted: 1, todayFailed: 0 }))
 );
 
 beforeAll(() => server.listen());
@@ -46,7 +46,7 @@ describe('LogsPage', () => {
   it('shows the schedule title, breadcrumb and every status with icon text', async () => {
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: '혈압약 복용 이력' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '혈압약' })).toBeInTheDocument();
     expect(screen.getByText('매일 08:00')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: '현재 위치' });
     expect(within(nav).getByRole('link', { name: '김영숙' })).toHaveAttribute('href', '/parents/10/schedules');
@@ -60,19 +60,19 @@ describe('LogsPage', () => {
     expect(within(timeline).getByText('카카오 연결이 끊겨 보내지 못했어요')).toBeInTheDocument();
     expect(within(timeline).getByText('복용 완료')).toBeInTheDocument();
     expect(within(timeline).getByText('08:12')).toBeInTheDocument();
-    expect(within(timeline).getByText(/^오늘 · /)).toBeInTheDocument();
-    expect(within(timeline).getByText(/^어제 · /)).toBeInTheDocument();
+    expect(within(timeline).getByText(/^오늘 \d+월/)).toBeInTheDocument();
+    expect(within(timeline).getByText(/^어제 \d+월/)).toBeInTheDocument();
   });
 
   it('summarizes the last 7 days without counting pending', async () => {
     renderPage();
     const week = await screen.findByRole('region', { name: '최근 7일' });
 
-    const value = (label: string) => within(week).getByText(label).closest('div')!.querySelector('dd')!.textContent;
+    const value = (label: string) => within(week).getByText(label, { selector: 'dt' }).closest('div')!.querySelector('dd')!.textContent;
     expect(value('미응답')).toBe('1건');
     expect(value('실패')).toBe('1건');
     expect(value('완료')).toBe('1건');
-    expect(within(week).getByRole('img').getAttribute('aria-label')).toMatch(/알림 없음.*대기중$/);
+    expect(within(week).getByRole('img').getAttribute('aria-label')).toMatch(/알림 없음.*오늘 대기중$/);
   });
 
   it('pages older records with "이전 기록 더 보기"', async () => {

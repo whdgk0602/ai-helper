@@ -29,5 +29,8 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
     Optional<MedicationLog> findFirstByStatusAndSchedule_Parent_User_IdAndScheduledAtGreaterThanEqualOrderByScheduledAtDesc(
             MedicationLogStatus status, Long userId, LocalDateTime since);
 
+    @EntityGraph(attributePaths = {"schedule"})
+    List<MedicationLog> findBySchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(Long userId, LocalDateTime since);
+
     void deleteByScheduleId(Long scheduleId);
 }

@@ -10,7 +10,7 @@ import { AppLayout } from './AppLayout';
 let missedCount = 0;
 
 const server = setupServer(
-  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: missedCount }))
+  http.get('/api/users/1/missed-logs-count', () => HttpResponse.json({ count: missedCount, latestScheduleId: null, todayTotal: 1, todayCompleted: 1, todayFailed: 0 }))
 );
 
 beforeAll(() => server.listen());

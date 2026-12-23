@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { loginWithKakao } from '../api/auth';
 import { useAuth } from '../auth/AuthContext';
 import { loginCallbackRedirectUri } from '../auth/kakao';
-import { BareScreen, Pillbox, StateView } from '../components/ui';
+import { HappyMandarin, WorriedMandarin } from '../components/Illustrations';
+import { BareScreen, StateView } from '../components/ui';
 
 export function OAuthCallbackPage() {
   const [searchParams] = useSearchParams();
@@ -31,7 +32,7 @@ export function OAuthCallbackPage() {
   if (error) {
     return (
       <BareScreen>
-        <StateView illustration={<Pillbox mark="no-signal" />} title="로그인하지 못했어요" body={error}>
+        <StateView illustration={<WorriedMandarin />} title="로그인하지 못했어요" body={error}>
           <Link to="/login" className="btn btn--primary btn--block">
             로그인 화면으로
           </Link>
@@ -42,7 +43,7 @@ export function OAuthCallbackPage() {
 
   return (
     <BareScreen>
-      <StateView live illustration={<Pillbox mark="pill" />} title="로그인하고 있어요" body="잠시만 기다려 주세요." />
+      <StateView live illustration={<HappyMandarin />} title="로그인하고 있어요" body="잠시만 기다려 주세요." />
     </BareScreen>
   );
 }

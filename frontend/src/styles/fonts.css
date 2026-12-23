@@ -1,0 +1,18 @@
+@font-face {
+  font-family: 'NanumSquareRound';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/NanumSquareRoundR.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'NanumSquareRound';
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/NanumSquareRoundB.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'NanumSquareRound';
+  font-weight: 800;
+  font-display: swap;
+  src: url('../fonts/NanumSquareRoundEB.woff2') format('woff2');
+}

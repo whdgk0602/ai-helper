@@ -31,9 +31,19 @@ export interface ScheduleDetail extends Schedule {
   parentName: string;
 }
 
-/** "매일" 또는 "월·수·금"처럼 표시합니다. */
+/** "매일", "월·수·금", 하루만이면 "매주 토요일"처럼 표시합니다. */
 export function formatDays(daysOfWeek: string[]): string {
   if (daysOfWeek.length === DAYS_OF_WEEK.length) return '매일';
+  if (daysOfWeek.length === 1) return `매주 ${DAY_LABELS[daysOfWeek[0]]}요일`;
+  return joinDays(daysOfWeek);
+}
+
+/** 등록 폼 안내 문구용: "매일" 또는 "월·수·금요일" */
+export function formatDaysSentence(daysOfWeek: string[]): string {
+  return daysOfWeek.length === DAYS_OF_WEEK.length ? '매일' : `${joinDays(daysOfWeek)}요일`;
+}
+
+function joinDays(daysOfWeek: string[]): string {
   return DAYS_OF_WEEK.filter((d) => daysOfWeek.includes(d))
     .map((d) => DAY_LABELS[d])
     .join('·');

@@ -217,4 +217,37 @@ class MedicationLogServiceTest {
         assertThat(summary.count()).isZero();
         assertThat(summary.latestScheduleId()).isNull();
     }
+
+    @Test
+    void missedSummary_countsTodaysDosesIncludingSchedulesNotYetDue() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 22, 9, 30); // 화요일
+        MedicationSchedule morning = scheduleWithId(1L);
+        MedicationSchedule cold = scheduleWithId(2L);
+        MedicationSchedule evening = scheduleWithId(3L);
+        when(evening.getDaysOfWeek()).thenReturn(Set.of(DayOfWeek.TUESDAY));
+        when(morning.getDaysOfWeek()).thenReturn(Set.of(DayOfWeek.TUESDAY));
+        MedicationSchedule otherDay = mock(MedicationSchedule.class);
+        when(otherDay.getDaysOfWeek()).thenReturn(Set.of(DayOfWeek.FRIDAY));
+
+        MedicationLog taken = new MedicationLog(morning, LocalDateTime.of(2026, 12, 22, 8, 0));
+        taken.markCompleted(LocalDateTime.of(2026, 12, 22, 8, 5));
+        // 오늘 발송에 실패한 뒤 꺼진 스케줄: 기록은 남아 있으므로 그대로 센다
+        MedicationLog failed = new MedicationLog(cold, LocalDateTime.of(2026, 12, 22, 9, 0));
+        failed.markNotificationFailed(LocalDateTime.of(2026, 12, 22, 9, 0), "카카오 연결 끊김");
+        when(logRepository.findBySchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
+                1L, LocalDateTime.of(2026, 12, 22, 0, 0))).thenReturn(List.of(taken, failed));
+        when(scheduleRepository.findByActiveTrueAndParent_User_Id(1L)).thenReturn(List.of(morning, evening, otherDay));
+
+        MissedLogsCountResponse summary = logService.missedSummary(1L, now);
+
+        assertThat(summary.todayTotal()).isEqualTo(3L);
+        assertThat(summary.todayCompleted()).isEqualTo(1L);
+        assertThat(summary.todayFailed()).isEqualTo(1L);
+    }
+
+    private MedicationSchedule scheduleWithId(Long id) {
+        MedicationSchedule schedule = mock(MedicationSchedule.class);
+        when(schedule.getId()).thenReturn(id);
+        return schedule;
+    }
 }

@@ -1,4 +1,5 @@
-// 디자인 원본(chaenggyeodream-handoff)의 SVG를 그대로 옮긴 아이콘입니다. 모두 장식용이라 aria-hidden입니다.
+// 디자인 원본(chaenggyeodream-handoff-v2)의 SVG를 그대로 옮긴 아이콘입니다. 모두 장식용이라 aria-hidden입니다.
+// 여러 색을 쓰는 큰 그림은 Illustrations.tsx에 있습니다.
 import type { LogStatus } from '../api/logs';
 
 interface IconProps {
@@ -10,173 +11,122 @@ const base = (size: number, className?: string) => ({
   width: size,
   height: size,
   className,
+  viewBox: '0 0 24 24',
   'aria-hidden': true as const,
   style: { flex: 'none' as const },
 });
 
-export function BrandMark({ size = 28, inverted = false }: { size?: number; inverted?: boolean }) {
+const line = { fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+
+/** 답장 말풍선 + "드셨어요" 체크. 파비콘과 같은 모양입니다. */
+export function BrandMark({ size = 26 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true" style={{ flex: 'none' }}>
-      <rect x="1" y="1" width="26" height="26" rx="8" fill={inverted ? '#FFFFFF' : '#6B3F5B'} />
+    <svg {...base(size)} viewBox="0 0 28 28">
       <path
-        d="M8 14.5l4.2 4.2L20.5 10"
-        fill="none"
-        stroke={inverted ? '#6B3F5B' : '#FFFFFF'}
-        strokeWidth="3.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M14 2.5c7 0 12 4.4 12 10.3S21 23 14 23c-1.2 0-2.3-.1-3.4-.4L5.5 25.5l.8-4.9C3.6 18.8 2 16 2 12.8 2 6.9 7 2.5 14 2.5z"
+        fill="#1D7F50"
       />
+      <path d="M9 13l3.5 3.5L19.2 9.5" {...line} stroke="#FFFFFF" strokeWidth="2.9" />
     </svg>
   );
 }
 
 export function TakenIcon({ size = 20, className }: IconProps) {
   return (
-    <svg {...base(size, className)} viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="11" fill="#1F6B4A" />
-      <path d="M7 12.4l3.4 3.4L17 9" fill="none" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    <svg {...base(size, className)}>
+      <circle cx="12" cy="12" r="12" fill="#1D7F50" />
+      <path d="M7 12.5l3.3 3.2L17 9" {...line} stroke="#FFFFFF" strokeWidth="2.7" />
     </svg>
   );
 }
 
 export function PendingIcon({ size = 20, className }: IconProps) {
   return (
-    <svg {...base(size, className)} viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="10" fill="#FFFFFF" stroke="#574A53" strokeWidth="2" />
-      <path d="M12 6.8V12l3.6 2.2" fill="none" stroke="#574A53" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    <svg {...base(size, className)}>
+      <circle cx="12" cy="12" r="12" fill="#D9DFDC" />
+      <path d="M12 7v5.3l3.3 2" {...line} stroke="#5A6361" strokeWidth="2.3" />
     </svg>
   );
 }
 
-/** 세모 느낌표: 미응답 전용. onDark는 주황 배경 위(흰 세모)에 쓰는 버전입니다. */
+/** 원 안 느낌표: 미응답 전용. onDark는 주황 배지 위(흰 원)에 쓰는 버전입니다. */
 export function MissedIcon({ size = 20, className, onDark = false }: IconProps & { onDark?: boolean }) {
-  const fill = onDark ? '#FFFFFF' : '#A63D0C';
-  const mark = onDark ? '#A63D0C' : '#FFFFFF';
   return (
-    <svg {...base(size, className)} viewBox="0 0 24 24">
-      <path d="M12 2.2L23 21.2H1z" fill={fill} stroke={fill} strokeWidth="2" strokeLinejoin="round" />
-      <path d="M12 9v5.4M12 17.9v.1" fill="none" stroke={mark} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    <svg {...base(size, className)}>
+      <circle cx="12" cy="12" r="12" fill={onDark ? '#FFFFFF' : '#C24A0A'} />
+      <path d="M12 6.5v6.5M12 17.2v.1" {...line} stroke={onDark ? '#C24A0A' : '#FFFFFF'} strokeWidth="2.9" />
     </svg>
   );
 }
 
 export function FailedIcon({ size = 20, className }: IconProps) {
   return (
-    <svg {...base(size, className)} viewBox="0 0 24 24">
-      <rect x="2" y="2" width="20" height="20" rx="5" fill="#FFFFFF" stroke="#7D1F33" strokeWidth="2" />
-      <path d="M8 8l8 8M16 8l-8 8" fill="none" stroke="#7D1F33" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    <svg {...base(size, className)}>
+      <circle cx="12" cy="12" r="10.8" fill="#FFFFFF" stroke="#B02A45" strokeWidth="2.2" />
+      <path d="M8.7 8.7l6.6 6.6M15.3 8.7l-6.6 6.6" {...line} stroke="#B02A45" strokeWidth="2.4" />
     </svg>
   );
 }
 
-/** 상태별 아이콘. onDark는 미응답 배지·약통처럼 주황 배경 위에 놓일 때 씁니다. */
-export function StatusIcon({ status, size = 20, onDark = false }: { status: LogStatus; size?: number; onDark?: boolean }) {
+export function StatusIcon({ status, size = 20 }: { status: LogStatus; size?: number }) {
   switch (status) {
     case 'taken':
-      return <TakenIcon size={size} className="icon" />;
+      return <TakenIcon size={size} />;
     case 'missed':
-      return <MissedIcon size={size} className="icon" onDark={onDark} />;
+      return <MissedIcon size={size} />;
     case 'failed':
-      return <FailedIcon size={size} className="icon" />;
+      return <FailedIcon size={size} />;
     default:
-      return <PendingIcon size={size} className="icon" />;
+      return <PendingIcon size={size} />;
   }
 }
 
-export function ChevronRight({ size = 18, color = '#6B3F5B' }: { size?: number; color?: string }) {
+export function ChevronRight({ size = 16 }: { size?: number }) {
   return (
-    <svg {...base(size)} viewBox="0 0 24 24">
-      <path d="M9 5l7 7-7 7" fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    <svg {...base(size)}>
+      <path d="M9.5 6l6 6-6 6" {...line} stroke="currentColor" strokeWidth="2.2" />
     </svg>
   );
 }
 
-export function ChevronLeft({ size = 22 }: { size?: number }) {
+export function ChevronLeft({ size = 24 }: { size?: number }) {
   return (
-    <svg {...base(size)} viewBox="0 0 24 24">
-      <path d="M15 5l-7 7 7 7" fill="none" stroke="#2B1F28" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    <svg {...base(size)}>
+      <path d="M14.5 5.5L8 12l6.5 6.5" {...line} stroke="currentColor" strokeWidth="2.4" />
     </svg>
   );
 }
 
 export function PlusIcon({ size = 18 }: { size?: number }) {
   return (
-    <svg {...base(size)} viewBox="0 0 24 24">
-      <path d="M12 5v14M5 12h14" fill="none" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    <svg {...base(size)}>
+      <path d="M12 5.5v13M5.5 12h13" {...line} stroke="currentColor" strokeWidth="2.8" />
     </svg>
   );
 }
 
-export function UnlinkedIcon({ size = 20 }: { size?: number }) {
+export function UnlinkedIcon({ size = 16 }: { size?: number }) {
   return (
-    <svg {...base(size)} viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="10" fill="none" stroke="#675A63" strokeWidth="2" strokeDasharray="4 3.6" />
+    <svg {...base(size)}>
+      <circle cx="12" cy="12" r="10" fill="none" stroke="#626B69" strokeWidth="2.4" strokeDasharray="4 3.8" />
     </svg>
   );
 }
 
-export function PillIcon({ size = 28 }: { size?: number }) {
+export function LockIcon({ size = 48 }: { size?: number }) {
   return (
-    <svg {...base(size)} viewBox="0 0 28 28">
-      <g transform="rotate(-45 14 14)">
-        <rect x="2" y="8.5" width="24" height="11" rx="5.5" fill="#FFFFFF" stroke="#6B3F5B" strokeWidth="2" />
-        <path d="M14 8.5h6.5a5.5 5.5 0 0 1 0 11H14z" fill="#6B3F5B" />
-      </g>
+    <svg {...base(size)} viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="24" fill="#FFFFFF" />
+      <rect x="13" y="22" width="22" height="16" rx="5" fill="#1D7F50" />
+      <path d="M17.5 21.5v-4a6.5 6.5 0 0 1 13 0v4" {...line} stroke="#1D7F50" strokeWidth="3.2" />
     </svg>
   );
 }
 
-export function NoSignalIcon({ size = 22 }: { size?: number }) {
-  return (
-    <svg {...base(size)} viewBox="0 0 24 24">
-      <path
-        d="M4 10a12 12 0 0 1 16 0M7.5 14a7 7 0 0 1 9 0M12 18.2v.1M4.5 3.5l15 17"
-        fill="none"
-        stroke="#2B1F28"
-        strokeWidth="2.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-export function LockIcon({ size = 22 }: { size?: number }) {
-  return (
-    <svg {...base(size)} viewBox="0 0 24 24">
-      <rect x="4" y="10.5" width="16" height="11" rx="3" fill="#6B3F5B" />
-      <path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10" fill="none" stroke="#6B3F5B" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-export function PersonIcon({ size = 38 }: { size?: number }) {
-  return (
-    <svg {...base(size)} viewBox="0 0 24 24">
-      <path
-        d="M12 12.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.6-3.6 3.6-5.5 7.5-5.5s6.9 1.9 7.5 5.5"
-        fill="none"
-        stroke="#6B3F5B"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-export function CheckMark({ size = 24, color = '#1F6B4A', strokeWidth = 3 }: { size?: number; color?: string; strokeWidth?: number }) {
-  return (
-    <svg {...base(size)} viewBox="0 0 24 24">
-      <path d="M5 12.5l4.6 4.6L19 7.5" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-/** 임시 말풍선. 카카오 디벨로퍼스 공식 심볼로 교체가 필요합니다(디자인 README 8-5). */
+/** 임시 말풍선. 카카오 디벨로퍼스 공식 심볼로 교체가 필요합니다(디자인 README 8-6). */
 export function KakaoSymbol({ size = 20 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
+    <svg {...base(size)} viewBox="0 0 20 20">
       <path d="M4 2.5h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-4 3.5v-3.5H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" fill="#000000" />
     </svg>
   );

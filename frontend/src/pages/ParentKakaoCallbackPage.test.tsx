@@ -49,7 +49,7 @@ describe('ParentKakaoCallbackPage', () => {
     renderCallback('/parents/kakao-callback?code=bad-code&state=10');
 
     await waitFor(() => expect(screen.getByText('연동하지 못했어요')).toBeInTheDocument());
-    expect(screen.getByText(/등록한 부모님 정보는 그대로 있어요/)).toBeInTheDocument();
+    expect(screen.getByText(/등록한 부모님 정보는 그대로예요/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '다시 연동하기' })).toBeInTheDocument();
   });
 });

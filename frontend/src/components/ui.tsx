@@ -2,7 +2,8 @@
 import { ReactNode, useEffect, useRef, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, NetworkError } from '../api/client';
-import { BrandMark, ChevronLeft, ChevronRight, LockIcon, NoSignalIcon, PillIcon } from './Icons';
+import { BrandMark, ChevronLeft, ChevronRight, LockIcon } from './Icons';
+import { SleepingMandarin, WorriedMandarin } from './Illustrations';
 
 // ── 반응형 ────────────────────────────────────────────
 const DESKTOP_QUERY = '(min-width: 960px)';
@@ -18,27 +19,6 @@ function subscribeDesktop(onChange: () => void) {
 export function useIsDesktop(): boolean {
   return useSyncExternalStore(subscribeDesktop, () =>
     typeof window.matchMedia === 'function' ? window.matchMedia(DESKTOP_QUERY).matches : false
-  );
-}
-
-// ── 약통 그림 ─────────────────────────────────────────
-type PillboxMark = 'pill' | 'no-signal' | 'lock' | 'none';
-
-export function Pillbox({ mark }: { mark: PillboxMark }) {
-  return (
-    <div className="pillbox" aria-hidden="true">
-      {Array.from({ length: 7 }, (_, i) => {
-        if (i !== 3 || mark === 'none') return <span key={i} className="pillbox__cell" />;
-        const muted = mark === 'no-signal';
-        return (
-          <span key={i} className={`pillbox__cell ${muted ? 'pillbox__cell--muted' : 'pillbox__cell--focus'}`}>
-            {mark === 'pill' && <PillIcon size={28} />}
-            {mark === 'no-signal' && <NoSignalIcon size={22} />}
-            {mark === 'lock' && <LockIcon size={22} />}
-          </span>
-        );
-      })}
-    </div>
   );
 }
 
@@ -58,10 +38,10 @@ export function StateView({
   live?: boolean;
 }) {
   return (
-    <section className="state" role={live ? 'status' : undefined}>
+    <section className="section state" role={live ? 'status' : undefined}>
       {illustration}
       <div className="state__text">
-        <h2 className="state__title">{title}</h2>
+        <h1 className="state__title">{title}</h1>
         {body && <p className="state__body">{body}</p>}
       </div>
       {children && <div className="state__actions">{children}</div>}
@@ -72,7 +52,7 @@ export function StateView({
 export function NetworkErrorView({ onRetry }: { onRetry: () => void }) {
   return (
     <StateView
-      illustration={<Pillbox mark="no-signal" />}
+      illustration={<WorriedMandarin />}
       title={
         <>
           인터넷 연결이
@@ -92,14 +72,19 @@ export function NetworkErrorView({ onRetry }: { onRetry: () => void }) {
 export function ForbiddenView({ onSwitchAccount }: { onSwitchAccount: () => void }) {
   return (
     <StateView
-      illustration={<Pillbox mark="lock" />}
+      illustration={
+        <span className="state__locked">
+          <WorriedMandarin />
+          <LockIcon />
+        </span>
+      }
       title="이 화면을 볼 권한이 없어요"
       body={'다른 계정으로 등록한 부모님의 기록이에요.\n등록할 때 쓴 계정으로 로그인해 주세요.'}
     >
       <Link to="/parents" className="btn btn--primary btn--block">
         내 부모님 목록으로
       </Link>
-      <button type="button" className="btn btn--ghost btn--block" onClick={onSwitchAccount}>
+      <button type="button" className="btn btn--text btn--block" onClick={onSwitchAccount}>
         다른 계정으로 로그인
       </button>
     </StateView>
@@ -113,7 +98,7 @@ export function ForbiddenView({ onSwitchAccount }: { onSwitchAccount: () => void
 export function QueryErrorView({
   error,
   title,
-  body = '잠시 후 다시 시도해 주세요.\n등록한 정보는 지워지지 않았어요.',
+  body = '등록한 정보는 그대로 있어요.\n잠시 후 다시 시도해 주세요.',
   onRetry,
   onSwitchAccount,
 }: {
@@ -127,7 +112,7 @@ export function QueryErrorView({
   if (error instanceof ApiError && error.status === 403) return <ForbiddenView onSwitchAccount={onSwitchAccount} />;
   return (
     <StateView
-      illustration={<Pillbox mark="no-signal" />}
+      illustration={<WorriedMandarin />}
       title={title}
       body={body}
     >
@@ -149,7 +134,7 @@ export function BareScreen({ children, brand = true }: { children: ReactNode; br
       {brand && (
         <div className="screen__brand">
           <span className="brand">
-            <BrandMark size={26} />
+            <BrandMark />
             챙겨드림
           </span>
         </div>
@@ -165,16 +150,16 @@ export function ColdStartScreen() {
       <StateView
         live
         illustration={
-          <div className="pillbox pillbox--wide" aria-hidden="true">
-            {Array.from({ length: 7 }, (_, i) => (
-              <span key={i} className="pillbox__cell">
-                <PillIcon size={24} />
-              </span>
-            ))}
-          </div>
+          <span className="sleeping" aria-hidden="true">
+            <span className="sleeping__body">
+              <SleepingMandarin />
+            </span>
+            <span className="sleeping__z">z</span>
+            <span className="sleeping__z sleeping__z--big">z</span>
+          </span>
         }
         title="서버를 깨우는 중이에요"
-        body={'오랜만에 접속하면 준비 시간이 필요해요.\n최대 50초까지 걸릴 수 있어요.\n다 되면 자동으로 열려요.'}
+        body={'오랜만에 오셔서 잠들어 있었어요.\n최대 50초까지 걸릴 수 있어요.\n다 되면 자동으로 열려요.'}
       />
     </BareScreen>
   );
@@ -182,7 +167,8 @@ export function ColdStartScreen() {
 
 // ── 시트 / 대화상자 ────────────────────────────────────
 /**
- * <dialog>의 showModal()로 엽니다. 닫히면 열었던 버튼으로 초점을 돌려줍니다.
+ * <dialog>의 showModal()로 엽니다. 안쪽에 data-autofocus가 있으면 그 요소에 첫 초점을 줍니다
+ * (React의 autoFocus는 dialog가 열리기 전에 실행돼 효과가 없습니다). 닫히면 열었던 버튼으로 초점을 돌려줍니다.
  * 960px 미만에서는 아래에서 올라오는 시트, 이상에서는 가운데 대화상자입니다(components.css).
  */
 export function Sheet({
@@ -205,6 +191,7 @@ export function Sheet({
     if (open && !dialog.open) {
       openerRef.current = document.activeElement;
       dialog.showModal();
+      dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     } else if (!open && dialog.open) {
       dialog.close();
     }
@@ -240,7 +227,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
   return (
     <nav className="crumbs" aria-label="현재 위치">
       {parent?.to && (
-        <Link to={parent.to} className="crumbs__back" aria-label={`${parent.label}(으)로 돌아가기`}>
+        <Link to={parent.to} className="crumbs__back" aria-label="뒤로 가기">
           <ChevronLeft />
         </Link>
       )}
@@ -254,7 +241,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
               ) : (
                 <Link to={item.to}>{item.label}</Link>
               )}
-              {!last && <ChevronRight size={14} color="#8F7F89" />}
+              {!last && <ChevronRight size={14} />}
             </li>
           );
         })}
@@ -264,17 +251,45 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
 }
 
 // ── 스켈레톤 ──────────────────────────────────────────
-export function Skeleton({ width, height = 20 }: { width: number | string; height?: number }) {
-  return <span className="skeleton" style={{ width, height }} />;
+export function Skeleton({ width = '100%', height, radius }: { width?: number | string; height: number; radius?: number }) {
+  return <span className="skeleton" style={{ width, height, borderRadius: radius }} />;
 }
 
-export function CardSkeleton({ lines = 3 }: { lines?: number }) {
+export function SkeletonRow() {
   return (
-    <div className="card" aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <Skeleton width="45%" height={24} />
-      {Array.from({ length: lines - 1 }, (_, i) => (
-        <Skeleton key={i} width={i % 2 ? '55%' : '70%'} height={16} />
+    <div className="loading__row" aria-hidden="true">
+      <Skeleton width={52} height={52} radius={26} />
+      <div className="loading__text">
+        <Skeleton width={84} height={20} />
+        <Skeleton width={132} height={15} />
+      </div>
+    </div>
+  );
+}
+
+export function SkeletonWeek({ height }: { height: number }) {
+  return (
+    <div className="week" aria-hidden="true">
+      {Array.from({ length: 7 }, (_, i) => (
+        <Skeleton key={i} height={height} radius={height / 2} />
       ))}
     </div>
+  );
+}
+
+/** 목록 화면의 로딩. detail은 항목 아래에 붙는 자리 표시의 모양입니다. */
+export function ListSkeleton({ message, detail }: { message: string; detail: 'tile' | 'week' }) {
+  return (
+    <section className="section section--fill loading">
+      <p className="text-muted" role="status">
+        {message}
+      </p>
+      {[0, 1].map((i) => (
+        <div key={i} className="loading" aria-hidden="true">
+          <SkeletonRow />
+          {detail === 'tile' ? <Skeleton height={52} radius={16} /> : <SkeletonWeek height={34} />}
+        </div>
+      ))}
+    </section>
   );
 }

@@ -8,6 +8,8 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class MedicationLogService {
@@ -75,7 +77,24 @@ public class MedicationLogService {
                         MedicationLogStatus.MISSED, userId, since)
                 .map(log -> log.getSchedule().getId())
                 .orElse(null);
-        return new MissedLogsCountResponse(count, latestScheduleId);
+
+        List<MedicationLog> todayLogs = logRepository.findBySchedule_Parent_User_IdAndScheduledAtGreaterThanEqual(
+                userId, now.toLocalDate().atStartOfDay());
+        Set<Long> loggedScheduleIds = todayLogs.stream()
+                .map(log -> log.getSchedule().getId())
+                .collect(Collectors.toSet());
+        long notYetLogged = scheduleRepository.findByActiveTrueAndParent_User_Id(userId).stream()
+                .filter(schedule -> schedule.getDaysOfWeek().contains(now.getDayOfWeek()))
+                .filter(schedule -> !loggedScheduleIds.contains(schedule.getId()))
+                .count();
+        long completed = todayLogs.stream()
+                .filter(log -> log.getStatus() == MedicationLogStatus.COMPLETED)
+                .count();
+        long failed = todayLogs.stream()
+                .filter(log -> log.getStatus() == MedicationLogStatus.PENDING && log.getSendFailureReason() != null)
+                .count();
+        return new MissedLogsCountResponse(
+                count, latestScheduleId, todayLogs.size() + notYetLogged, completed, failed);
     }
 
     public int markMissedLogs(LocalDateTime now, Duration timeout) {
